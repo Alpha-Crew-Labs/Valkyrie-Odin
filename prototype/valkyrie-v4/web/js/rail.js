@@ -15,7 +15,7 @@
         hint: "주간 시황 + 인텔리전스 체인 2쪽 · 최신본" },
       // D-018: USD/KRW owner models (their numbers are in the chain view via data/40_FX; these open the full tools)
       { mark: "FX", name: "원/달러 전망 · 방향·범위", tag: "STREAMLIT", url: local(8505), probe: true, local: true,
-        hint: ":8505 · fx_forecast 대시보드" },
+        hint: ":8505 · fx_forecast 대시보드", webAct: "fx", webHint: "한은 노드 인사이트 · 원/달러 블록" },
       { mark: "v11", name: "환율 모니터링 대시보드 v11", tag: "HTML", url: "/fx/teamlead", probe: true, local: true, hideOnWeb: true,
         hint: "적정환율 · 방향 시그널 · 최신본" },
       { mark: "R", name: "원/달러 전망 리포트", tag: "HTML", url: "/fx/report", probe: true, local: true, hideOnWeb: true,
@@ -49,6 +49,14 @@
   function portOf(it) { var m = String(it.url).match(/:(\d{4})\//); return m ? m[1] : null; }
 
   function itemHTML(it) {
+    if (WEB && it.local && it.webAct) {   // D-018: the full tool is local-only, but its numbers ship in the bundle → open them in-app
+      return '<button type="button" class="rrail-item rrail-inapp" data-act="' + esc(it.webAct) + '" title="' + esc(it.name) + " · VALKYRIE 안에서 보기 (" +
+        esc(it.webHint) + ") · 전체 대시보드는 로컬 PC에서 " + esc(it.hint) + '">' +
+        '<span class="rrail-mark">' + esc(it.mark) + "<i></i></span>" +
+        '<span class="rrail-body"><span class="rrail-nm">' + esc(it.name) + "<em>IN-APP →</em></span>" +
+        '<span class="rrail-met"><b>VALKYRIE</b>' + (portOf(it) && info[portOf(it)] ? '<b class="rv-' + esc(info[portOf(it)].tone) + '">' + esc(info[portOf(it)].text) + "</b>" : "<span>" + esc(it.webHint) + "</span>") +
+        "</span></span></button>";
+    }
     if (WEB && it.local) {   // not reachable from the public web: shown, not probed, not a link
       return '<a class="rrail-item local' + (it.primary ? " primary" : "") + '" title="' + esc(it.name) + " · 로컬 PC에서 run.ps1 실행 시 " + esc(it.url) + '">' +
         '<span class="rrail-mark">' + esc(it.mark) + "<i></i></span>" +
@@ -117,6 +125,13 @@
     // touch has no hover: tap toggles, but a tap on a tool must open the tool
     el.addEventListener("click", function (ev) {
       if (ev.target.closest && ev.target.closest('[data-act="brief"]')) { if (window.VK && window.VK.brief) window.VK.brief.open(); return; }
+      var fxb = ev.target.closest && ev.target.closest('[data-act="fx"]');
+      if (fxb) {
+        el.classList.remove("open");
+        fxb.blur();   // focus-within would keep the rail expanded over the chain
+        if (window.VK && window.VK.main && window.VK.main.focusFx) window.VK.main.focusFx();
+        return;
+      }
       if (ev.target.closest && ev.target.closest(".rrail-item")) return;
       el.classList.toggle("open");
     });

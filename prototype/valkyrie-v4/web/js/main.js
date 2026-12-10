@@ -452,7 +452,7 @@
     var sg = st.signals, T = st.tools || {};
     $("homeCalls").innerHTML = [["매크로 · " + sg.macro.owner, sg.macro.call, "signals"], ["채권 · " + sg.rates.owner, sg.rates.call, "impact"], ["주식 · " + sg.equity.owner, sg.equity.call, "cb"]]
       .map(function (x) { return '<div class="hm-call" data-go="' + x[2] + '" title="오늘의 결론 · 클릭: 체인과 근거"><em>' + esc(x[0]) + "</em><b>" + esc(x[1]) + "</b></div>"; }).join("");
-    $("homeStat").textContent = "EOD " + st.date + " · 담당 모델 반영 " + (T.agree || 0) + "/3 · " + (st.offline ? A.offlineName : "MARKET LIVE") + " · 질문하면 체인이 판단합니다";
+    $("homeStat").textContent = "EOD " + st.date + " · 담당 모델 반영 " + (T.agree || 0) + "/" + ((T.items || []).length || 3) + " · " + (st.offline ? A.offlineName : "MARKET LIVE") + " · 질문하면 체인이 판단합니다";
   }
   function homeSubmit(q) {
     q = (q || $("homeQ").value || "").trim();
@@ -666,7 +666,25 @@
   VK.main = {   // small surface for other modules (insight.js book record, brief.js navigation / what-if apply)
     reload: function () { return load({ quiet: true }); },
     open: function (t) { setTab(t, true); },
-    applyShock: function (shock, label) { return aiShow(shock, null, null, label); }
+    applyShock: function (shock, label) { return aiShow(shock, null, null, label); },
+    focusFx: function () {   // D-018: research-rail FX on the public web → BOK node insight, scrolled to the 원/달러 block
+      if (!S.st) return;
+      if ($("home") && $("home").classList.contains("on")) homeShow(false);
+      if (VK.brief && VK.brief.isOpen) VK.brief.close();
+      C.select("mac_bok");
+      setTimeout(function () {
+        var t = document.querySelector(".fxsec"), box = t && t.parentElement;
+        if (!t) return;
+        while (box && box !== document.body) {
+          var oy = getComputedStyle(box).overflowY;
+          if ((oy === "auto" || oy === "scroll") && box.scrollHeight > box.clientHeight) break;
+          box = box.parentElement;
+        }
+        if (box && box !== document.body) box.scrollTop += t.getBoundingClientRect().top - box.getBoundingClientRect().top - 6;
+        else t.scrollIntoView({ block: "nearest" });
+        t.classList.remove("flash"); void t.offsetWidth; t.classList.add("flash");
+      }, 320);
+    }
   };
 
   wire();

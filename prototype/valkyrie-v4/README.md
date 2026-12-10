@@ -63,7 +63,7 @@ copy .env.example .env        # 키를 채운다 (없어도 스냅샷으로 동�
 
 - 실행: `.env`에 `FX_FORECAST_DIR` · `FX_TEAMLEAD_DIR` · `FX_PYTHON`(pandas·scipy·scikit-learn이 있는 파이썬)을 적고 `python pipeline/collect_fx.py` (`run.ps1`이 자동 실행, 로컬 서버는 평일 16시 이후 하루 한 번 다시 돈다).
 - 결과 `data/40_FX/fx_models.json`에는 공개 자료로 계산한 숫자만 들어간다 (키·로컬 경로·벤더 원자료 없음 — `check.py`가 확인).
-- 화면: 매크로 판단 근거 줄, 매크로 데스크 액션 플랜, 연준·한은 노드 인사이트(1개월 범위 막대), RESEARCH STACK, 리서치 레일, 브리핑, AI 답변(`[FX 정희강]`). What-if 충격에는 반응하지 않는다고 화면과 AI가 표시한다.
+- 화면: 매크로 판단 근거 줄, 매크로 데스크 액션 플랜, 연준·한은 노드 인사이트(1개월 범위 막대), RESEARCH STACK, 리서치 레일(공개 웹에서는 FX를 누르면 한은 노드 인사이트의 원/달러 블록으로 이동), 브리핑, AI 답변(`[FX 정희강]`). What-if 충격에는 반응하지 않는다고 화면과 AI가 표시한다.
 - 웹(GitHub Pages)은 커밋된 파일을 그대로 쓴다. 저장소에 FX 프로젝트가 없으므로, 웹 숫자를 바꾸려면 새 `fx_models.json`을 커밋한다.
 
 ## 구조

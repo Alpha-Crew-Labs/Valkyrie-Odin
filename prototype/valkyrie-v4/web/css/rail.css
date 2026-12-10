@@ -49,6 +49,10 @@ body{padding-left:var(--rail-w)}
 .rrail-item.local:hover{background:transparent;border-color:transparent}
 .rrail-item.local .rrail-mark i{background:#333C48}
 .rrail-item.local .rrail-met b{color:#5A6472}
+/* public web: a local-only tool whose numbers ship in the bundle opens them in-app (D-018) */
+.rrail-inapp{width:calc(100% - 14px);text-align:left;background:transparent;font-family:inherit;cursor:pointer}
+.rrail-inapp .rrail-mark i{display:none}
+.rrail-inapp .rrail-met b:first-child{color:var(--cy)}
 .rrail-met span{color:#3A4350;overflow:hidden;text-overflow:ellipsis}
 
 .rrail-foot{margin-top:auto;padding:8px 9px 0;border-top:1px solid #141B24;font-size:7.2px;letter-spacing:.12em;color:#333B46;line-height:1.6}
