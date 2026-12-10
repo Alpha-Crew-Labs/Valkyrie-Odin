@@ -72,6 +72,40 @@ Each VALKYRIE terminal signal is shown next to the owner's own model for the sam
   - It produces 7 scenes of narration for the browser's speech synthesis.
 - All wording is **templates over engine and owner-model numbers**. No LLM generates any number.
 
+## D-018 · 2026-12-10 · USD/KRW owner models (FX) enter as MACRO desk evidence, outside the chain
+- **User request (정희강):** attach the two FX projects, `fx_forecast` (direction probability and bands) and `fx_teamlead` (v11 fair value and momentum), through the "results only" route. No ontology change.
+- **What is read:** `pipeline/collect_fx.py` runs both projects read-only in a subprocess and writes `data/40_FX/fx_models.json`.
+  - The project folders come from `.env` (`FX_FORECAST_DIR`, `FX_TEAMLEAD_DIR`, `FX_PYTHON`).
+  - The file holds the latest outputs plus a daily history from 2023-06 for REPLAY.
+  - Sources are public only: ECOS, US Treasury, FRED, Yahoo, BIS, SEIBro, 관세청, FreeSIS. The file holds no keys, no local paths and no vendor raw data; paths are stripped and `check.py` verifies this.
+  - **fx_forecast:** 1W/1M/3M probability that USD/KRW is higher, quantile bands, STFV fair value and top drivers.
+    - Probabilities come from a logistic calibration on a rolling 8 years.
+    - Out-of-sample since 2010: 1M hit rate 59.5% on call days, 50% band coverage 52%.
+    - History = the project's out-of-sample backtest records. They are re-calibrated monthly, so they are point-in-time.
+  - **fx_teamlead:** v11 fair value, gap, momentum 1W/1M with grade, and the weekly scorecard.
+    - The fair value is an exponentially weighted LS, re-estimated every week, with the half-life chosen on 2010~2022.
+    - Out-of-sample gap RMSE: 27원.
+    - History = the fair value with that week's betas. The momentum signs were fixed on the ≤2022 sample; the screen says so.
+- **How it enters (D-011 contract):** through `Tools.anchors(d)["fx"]`.
+  - It becomes `signals.macro.fx` and one extra reason line under 금리경로 전망.
+  - The macro desk plan gets two lines with src "FX 정희강".
+  - The RESEARCH STACK gets a 4th item (`id: fx`, match "△ 참고").
+  - **No signal reads the FX direction.** The KR rate-path call, its confidence and every relation are unchanged.
+- **Outside the chain:** there is no node and no relation; the ontology stays 17/24. A what-if shock does not move the FX values, and the UI and the AI say so ("FX 모델은 충격 미반영").
+- **Point-in-time:** for chain date d, the latest block is used only when its as-of ≤ d. Otherwise the history row on or before d is used. A value older than 7 days (forecast) or 10 days (teamlead) is labelled "오래된 값".
+- **Refresh:**
+  - `run.ps1` runs `collect_fx.py` as a soft step.
+  - The local server re-runs it once per weekday after 16:00 KST.
+  - GitHub Pages uses the committed file as is, because the FX projects are not in this repository. Web numbers change only when an updated file is committed.
+- **Where it shows:**
+  - Header model count (4/4).
+  - mac_fed and mac_bok node insight: 1M band chart, probabilities, v11 fair value, momentum, validation.
+  - sig_macro inspector and the overview RESEARCH STACK.
+  - Desk action plan.
+  - Research rail: the 8505 app, `/fx/teamlead` and `/fx/report`, on the local server only.
+  - Briefing macro scene.
+  - AI context and prompt, with source tag `[FX 정희강]`.
+
 ## D-012 · 2026-09-30 · Betas re-calibrated on data; every relation explains itself
 - **User request:** the relation tooltips ("β0.68 · 판단 규칙의 입력 · 사전 정의 관계 · 런타임에 추가/삭제되지 않음") were meaningless to a PM, and the β values should be checked per node and adjusted sensibly.
 - **Method:** OLS of h-day changes (5/20/60 business days, in bp, no intercept) — 2024-01~2026-09 from `10_MODEL/daily.csv`, and 2017~2026 from the bond pipeline's `30_BOND` files (read-only) including the 2022–23 stress window. Script kept in the session scratchpad; results recorded here.

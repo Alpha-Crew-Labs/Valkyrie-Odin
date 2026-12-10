@@ -1,8 +1,9 @@
 """Today's ACTION PLAN per desk: VALKYRIE terminal signals + owner deep models (valkyrie/tools.py) -> executable lines.
 
 Deterministic templates over engine numbers only (no LLM). Each line says which model it came from so a PM can
-trace it: VALKYRIE rule, 8511 bond action plan, 8512 equity plan, 8501 regime reproduction.
+trace it: VALKYRIE rule, 8511 bond action plan, 8512 equity plan, 8501 regime reproduction, FX owner models (D-018).
 """
+from . import fx as FXM
 
 
 def _pct(v, d=0):
@@ -104,8 +105,11 @@ def build(st, calendar=None):
     items = [{"src": "VALKYRIE", "text": f"{ms['call']} — {impl}", "why": ms["reasons"][0]}]
     if mt.get("verdict") and mt["verdict"] != "대기":
         items.append({"src": "8501 정희강", "text": f"US 매크로 국면: {mt['verdict']}", "why": mt.get("headline", "")})
+    fx = tools.get("fx") or {}
+    if fx.get("plan"):   # D-018: USD/KRW owner models — facts from the models, no new rule
+        items += FXM.plan_lines(fx["plan"])
     desks.append({"desk": "매크로", "owner": "정희강", "stance": ms["dir"], "call": ms["call"], "items": items,
-                  "match": mt.get("match"), "matchText": mt.get("matchText")})
+                  "match": mt.get("match"), "matchText": mt.get("matchText"), "fx": fx.get("matchText") or None})
 
     # ---------------------------------------------------------------- WATCH (what would change the view)
     watch = []

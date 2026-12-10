@@ -6,6 +6,8 @@
          and korea_bond_action_history.csv (by date; Kim filter refit on the full sample → not point-in-time).
   EQUITY 김유찬 :8512 주식 시장 진단 — equity/equity_plan.py run read-only in the project venv (pandas lives there, not
          in the server's stdlib Python); expanding-window rules → point-in-time. Cached in data/state/tools_equity.json.
+  FX     정희강 :8505 원/달러 전망 + v11 적정환율 — data/40_FX/fx_models.json written by pipeline/collect_fx.py (the two
+         FX projects run read-only); outside the chain, shown as MACRO desk evidence (D-018). Reader: valkyrie/fx.py.
 
 VALKYRIE never writes into those apps' folders; the apps are not modified.
 """
@@ -17,6 +19,7 @@ import sys
 import threading
 import time
 from . import book as BK
+from . import fx as FXM
 from .paths import BOND, RAW, ROOT, STATE
 
 VENV_PY = ROOT / ".venv" / "Scripts" / "python.exe"      # Windows venv (the demo PC)
@@ -90,6 +93,7 @@ class Tools:
         self.bond_plan, self.bond_hist = None, []
         self.macro = self._load_macro()
         self._load_bond()
+        self.fx = FXM.FXModels()
 
     # ------------------------------------------------------------ loaders
     def _load_macro(self):
@@ -328,6 +332,20 @@ class Tools:
                 "provisional": prov,
                 "detail": "위험점수 = 변동성 25%·고점대비 25%·60일선 20%·빚투 15%·예탁금 15% · 0.30/0.45/0.60 경계"}
 
+    def _fx(self, d, sig=None):
+        """USD/KRW owner models (D-018): fx_forecast direction/bands + fx_teamlead v11 fair value, as known on date d."""
+        base = {"id": "fx", "owner": "정희강", "domain": "FX", "app": "원/달러 전망 · v11 적정환율", "port": 8505,
+                "basis": "data/40_FX/fx_models.json (pipeline/collect_fx.py) · 체인 밖 담당 모델 · 그날까지 알려진 값만 (PIT)"}
+        v = self.fx.view(d)
+        if not v["forecast"] and not v["teamlead"]:
+            return {**base, "verdict": "대기", "headline": "data/40_FX 결과 없음 — pipeline/collect_fx.py", "match": "NA", "matchText": "데이터 대기"}
+        f, t = v["forecast"] or {}, v["teamlead"] or {}
+        src = "기록" if "history" in (f.get("src"), t.get("src")) else "최신 산출물"
+        return {**base, "verdict": FXM.verdict(v), "score": None, "date": f.get("date") or t.get("date"), "dir": FXM.dir_of(v),
+                "headline": FXM.headline(v), "match": "PARTIAL", "matchText": "", "plan": v, "stale": bool(f.get("stale") or t.get("stale")),
+                "basis": base["basis"] + f" · {src}",
+                "detail": "방향 = fx_forecast 1개월 상승확률 (≥54% 상승 · ≤46% 하락 · 2010~ 표본외 보정) · 적정 = v11 지수가중 회귀 (매주 재추정) · what-if 충격에는 반응하지 않음"}
+
     # ------------------------------------------------------------ public tools (김유찬): IPO Market Report · CB Zero Finder
     def public_tools(self):
         """Headline stats from the two public tools, refreshed when the research files change."""
@@ -402,11 +420,14 @@ class Tools:
         m = self._macro(d, dummy)
         if m.get("verdict") and m["verdict"] != "대기":
             out["macro"] = {"regime": m["verdict"], "code": m.get("code"), "dir": m.get("dir"), "metrics": m.get("metrics"), "headline": m.get("headline")}
+        x = self._fx(d)
+        if x.get("plan"):
+            out["fx"] = FXM.anchor(x["plan"])      # evidence for the macro desk only; no signal reads its direction (D-018)
         return out
 
     def verdicts(self, d, signals):
         self._load_bond()
-        items = [self._macro(d, signals), self._rates(d, signals), self._equity(d, signals)]
+        items = [self._macro(d, signals), self._rates(d, signals), self._equity(d, signals), self._fx(d, signals)]
         stance = {"SHORT": "듀레이션 축소(위험 축소)", "LONG": "듀레이션 확대", "NEUTRAL": "BM 유지"}
         # D-011/D-013: owner models are inputs to the engine (see anchors); the check reports HOW each was reflected, never "conflict"
         for it in items:
@@ -436,6 +457,11 @@ class Tools:
                     it["matchText"] = txt
                 else:
                     it["matchText"] = "반영 대기 (8512)"
+            elif it["id"] == "fx":
+                # D-018: chain-external evidence. It is written into the macro reasons and desk plan; no call is derived from it.
+                it["match"] = "PARTIAL"
+                it["matchText"] = (f"참고: 매크로 데스크 근거 · KR 금리경로 {(signals.get('macro') or {}).get('dir') or '—'}는 그대로"
+                                   + " · 충격에는 반응하지 않음" + (" · 오래된 값" if it.get("stale") else ""))
             else:
                 inflationary = it.get("dir") == "INFLATION"
                 vd = sg.get("dir")
@@ -447,4 +473,4 @@ class Tools:
         agree = sum(i["match"] in ("AGREE", "PARTIAL") for i in items)
         # conflicts/flips stay empty by construction: the models answer "how much" (sizing) and VALKYRIE "which way" (pressure)
         return {"date": d, "items": items, "agree": agree, "conflicts": [], "flips": [], "public_tools": pub,
-                "book": BK.load(), "summary": f"담당 모델 반영 {agree}/3"}
+                "book": BK.load(), "summary": f"담당 모델 반영 {agree}/{len(items)}"}

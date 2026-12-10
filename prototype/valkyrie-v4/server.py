@@ -19,6 +19,7 @@ import time
 import traceback
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from valkyrie import ai as AI
@@ -33,12 +34,14 @@ from valkyrie import watch as WATCH
 from valkyrie.engine import PRESETS, SNAPSHOT_DATES, Engine
 from valkyrie.live import Live
 from valkyrie.news import News
-from valkyrie.paths import ROOT, WEB
+from valkyrie.paths import ROOT, WEB, load_env
 from valkyrie.similar import Similar
 from valkyrie.tools import Tools
 
 KST = timezone(timedelta(hours=9))
 REPORTS = ROOT / "macro" / "reports"     # 정희강's Weekly Updates (PDF/HTML), served read-only under /reports
+# D-018: the USD/KRW owner projects' own HTML outputs, newest file only, read-only (folders from .env; never on the web)
+FX_PAGES = {"teamlead": ("FX_TEAMLEAD_DIR", "환율 모니터링 대시보드_*.html"), "report": ("FX_FORECAST_DIR", "usdkrw_forecast_report_*.html")}
 ENGINE = Engine()
 SIM = Similar(ENGINE)
 LIVE = Live()
@@ -142,6 +145,12 @@ def refresh_once():
         hour = datetime.now(KST).hour
         if REFRESH["lastAt"] is None or hour in (7, 13, 19):                 # heavier real-sample collector 3x a day
             log.append(_run("collect_research.py"))
+        now = datetime.now(KST)
+        if now.weekday() < 5 and now.hour >= 16 and REFRESH.get("fxDay") != now.date().isoformat():
+            fx = _run("collect_fx.py")                                       # D-018: USD/KRW owner models once a day after the 15:30 close
+            log.append(fx)
+            if fx["rc"] == 0:
+                REFRESH["fxDay"] = now.date().isoformat()                    # tools reload data/40_FX on its mtime
         m = _run("model.py")
         log.append(m)
         if m["rc"] == 0:
@@ -232,6 +241,8 @@ class Handler(BaseHTTPRequestHandler):
                                         for f in sorted(REPORTS.glob("Weekly_Updates_*.pdf"), reverse=True)])
             if u.path.startswith("/reports"):
                 return self._report(u.path)
+            if u.path.startswith("/fx/"):
+                return self._fx_page(u.path[len("/fx/"):])
             if u.path == "/api/live":
                 known = {}
                 for part in (q1("v") or "").split(","):
@@ -293,6 +304,19 @@ class Handler(BaseHTTPRequestHandler):
             if REPORTS.resolve() not in f.parents or not f.is_file() or f.suffix.lower() not in (".pdf", ".html"):
                 return self._send(404, {"error": "not found"})
         return self._send(200, f.read_bytes(), "application/pdf" if f.suffix.lower() == ".pdf" else "text/html; charset=utf-8")
+
+    def _fx_page(self, name):
+        """/fx/teamlead -> newest '환율 모니터링 대시보드_YYYYMMDD.html', /fx/report -> newest fx_forecast report.
+        Only that file pattern inside the configured folder's outputs/ is ever served (D-018)."""
+        if name not in FX_PAGES:
+            return self._send(404, {"error": "unknown FX page"})
+        key, pattern = FX_PAGES[name]
+        folder = load_env().get(key)
+        out = (Path(folder) / "outputs") if folder else None
+        files = sorted(out.glob(pattern)) if out and out.is_dir() else []
+        if not files:
+            return self._send(404, {"error": f"{key} not set or no {pattern} yet (see .env.example)"})
+        return self._send(200, files[-1].read_bytes(), "text/html; charset=utf-8")
 
     def _static(self, path):
         rel = "index.html" if path in ("/", "") else path.lstrip("/")
