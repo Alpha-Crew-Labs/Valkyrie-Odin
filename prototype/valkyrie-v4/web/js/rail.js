@@ -12,7 +12,14 @@
       { mark: "M", name: "Quant Macro Terminal", tag: "STREAMLIT", url: local(8501), probe: true, primary: true, local: true,
         hint: ":8501 · macro\\run_macro.ps1" },
       { mark: "W", name: "Weekly Updates 보고서", tag: "PDF", url: "/reports/latest", probe: true, local: true, hideOnWeb: true,
-        hint: "주간 시황 + 인텔리전스 체인 2쪽 · 최신본" }
+        hint: "주간 시황 + 인텔리전스 체인 2쪽 · 최신본" },
+      // D-018: USD/KRW owner models (their numbers are in the chain view via data/40_FX; these open the full tools)
+      { mark: "FX", name: "원/달러 전망 · 방향·범위", tag: "STREAMLIT", url: local(8505), probe: true, local: true,
+        hint: ":8505 · fx_forecast 대시보드" },
+      { mark: "v11", name: "환율 모니터링 대시보드 v11", tag: "HTML", url: "/fx/teamlead", probe: true, local: true, hideOnWeb: true,
+        hint: "적정환율 · 방향 시그널 · 최신본" },
+      { mark: "R", name: "원/달러 전망 리포트", tag: "HTML", url: "/fx/report", probe: true, local: true, hideOnWeb: true,
+        hint: "fx_forecast 보고용 리포트 · 최신본" }
     ] },
     { owner: "정훈", domain: "RATES", items: [
       { mark: "채권", name: "채권 위기 진단 · 액션 플랜", tag: "STREAMLIT", url: local(8511), probe: true, local: true,

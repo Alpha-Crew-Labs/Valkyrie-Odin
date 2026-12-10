@@ -21,7 +21,7 @@ VK.ask = (function () {
       if (inList && !isLi) { out.push("</ul>"); inList = false; }
       if (!t) return;
       t = t.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>")
-           .replace(/\[(VALKYRIE|8511[^\]]*|8512[^\]]*|8501[^\]]*|LIVE[^\]]*|MARKET[^\]]*|NEWS|뉴스|잠정)\]/g, '<span class="src">$1</span>')
+           .replace(/\[(VALKYRIE|8511[^\]]*|8512[^\]]*|8501[^\]]*|FX[^\]]*|LIVE[^\]]*|MARKET[^\]]*|NEWS|뉴스|잠정)\]/g, '<span class="src">$1</span>')
            .replace(/\[NAVER[^\]]*\]/g, '<span class="src">LIVE</span>');
       if (/^(SITUATION|CAUSAL PATH|EVIDENCE|CROSS-CHECK|PATHS|JUDGEMENT|ACTION|RISK|TRIGGER|VERDICT)\s*:?$/.test(t)) out.push('<div class="ai-h tag">' + t.replace(/:$/, "") + "</div>");
       else if (/^#{1,3}\s+/.test(t)) out.push('<div class="ai-h">' + t.replace(/^#{1,3}\s+/, "") + "</div>");

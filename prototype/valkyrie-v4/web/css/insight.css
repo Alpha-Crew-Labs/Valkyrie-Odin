@@ -49,6 +49,17 @@
 .durbar b{color:var(--fg);font-weight:700;font-variant-numeric:tabular-nums}
 .durbar b em{font-style:normal;margin-left:4px}
 
+/* USD/KRW owner models (D-018): 1-month band — 80% (thin), 50% (cyan), median tick, spot dot, v11 fair diamond */
+.fxb{width:100%;max-width:340px;height:46px;display:block;margin:2px 0 1px}
+.fxb .b80{fill:#2A3542} .fxb .b50{fill:rgba(63,217,230,.38)} .fxb .md{stroke:var(--cy);stroke-width:1.5}
+.fxb .sp{fill:var(--fg);stroke:#06080C;stroke-width:1.5} .fxb .fv{fill:var(--am)}
+.fxb text{font-size:8.5px;fill:#7C8698;font-variant-numeric:tabular-nums} .fxb text.t50{fill:var(--cy)}
+.fxl{display:flex;gap:10px;font-size:8.6px;color:var(--mut);margin:0 0 5px}
+.fxl span{display:inline-flex;align-items:center;gap:4px}
+.fxl i{display:inline-block;width:10px;height:6px;border-radius:1px}
+.fxl i.sp{width:7px;height:7px;border-radius:50%;background:var(--fg)} .fxl i.b50{background:rgba(63,217,230,.38)}
+.fxl i.b80{background:#2A3542} .fxl i.fv{width:7px;height:7px;background:var(--am);transform:rotate(45deg)}
+
 .quadw{display:grid;grid-template-columns:120px 1fr;gap:10px;align-items:center}
 .quad{width:120px;height:120px}
 .quad rect{stroke:#1B2430;stroke-width:1}

@@ -144,6 +144,57 @@ VK.insight = (function () {
     return { min: Math.min.apply(null, v), max: Math.max.apply(null, v), last: last, d20: last - prev20 };
   }
 
+  /* ------------------------------------------------------------ USD/KRW owner models (D-018 · 정희강)
+     fx_forecast: direction probability + quantile bands · fx_teamlead: v11 fair value + momentum. Outside the chain:
+     the numbers are the models' own (data/40_FX), known on the chain date, and never moved by a what-if shock. */
+  function n1(v, d) { return v === null || v === undefined ? "—" : (+v).toLocaleString("en-US", { minimumFractionDigits: d === undefined ? 1 : d, maximumFractionDigits: d === undefined ? 1 : d }); }
+  function pc(p) { return p === null || p === undefined ? "—" : Math.round(p * 100) + "%"; }
+  function fxBand(m, spot, fair) {
+    var pts = [m.lo80, m.hi80, spot, fair].filter(function (x) { return x !== null && x !== undefined; });
+    var lo = Math.min.apply(null, pts), hi = Math.max.apply(null, pts), pad = (hi - lo) * 0.08 || 5;
+    lo -= pad; hi += pad;
+    var W = 300, X = function (v) { return (14 + (W - 28) * (v - lo) / (hi - lo)).toFixed(1); };
+    var h = '<svg class="fxb" viewBox="0 0 ' + W + ' 46" role="img" aria-label="원/달러 1개월 범위">' +
+      '<rect class="b80" x="' + X(m.lo80) + '" y="15" width="' + (X(m.hi80) - X(m.lo80)).toFixed(1) + '" height="8" rx="2"/>' +
+      '<rect class="b50" x="' + X(m.lo50) + '" y="13" width="' + (X(m.hi50) - X(m.lo50)).toFixed(1) + '" height="12" rx="2"/>';
+    if (m.median !== null && m.median !== undefined) h += '<line class="md" x1="' + X(m.median) + '" x2="' + X(m.median) + '" y1="10" y2="28"/>';
+    if (fair !== null && fair !== undefined) h += '<path class="fv" d="M' + X(fair) + ',30 l4,5 l-4,5 l-4,-5 z"><title>v11 적정 ' + n1(fair) + '</title></path>';
+    if (spot !== null && spot !== undefined) h += '<circle class="sp" cx="' + X(spot) + '" cy="19" r="3.6"><title>기준 ' + n1(spot) + "</title></circle>";
+    h += '<text x="' + X(m.lo80) + '" y="9" text-anchor="middle">' + n1(m.lo80, 0) + '</text><text x="' + X(m.hi80) + '" y="9" text-anchor="middle">' + n1(m.hi80, 0) + "</text>" +
+      '<text x="' + X(m.lo50) + '" y="44" text-anchor="middle" class="t50">' + n1(m.lo50, 0) + '</text><text x="' + X(m.hi50) + '" y="44" text-anchor="middle" class="t50">' + n1(m.hi50, 0) + "</text>";
+    return h + "</svg>";
+  }
+  function fxBlock(ctx, t) {
+    var v = t && t.plan;
+    if (!v || (!v.forecast && !v.teamlead)) return "";
+    var st = ctx.st, f = v.forecast || {}, tl = v.teamlead || {}, hz = f.h || {}, m = hz["1m"], when = function (b) {
+      return esc(b.date) + (b.src === "history" ? " <span class='mu'>기록 (그날까지 자료)</span>" : " <span class='mu'>종가</span>") + (b.stale ? " <span class='am'>오래된 값</span>" : "");
+    };
+    var h = '<div class="sec-t">원/달러 FX (정희강 · 체인 밖 담당 모델) · ' + esc(t.verdict) + "</div>";
+    if (m && m.lo80 !== undefined && m.lo80 !== null) h += fxBand(m, f.spot, tl.fair) +
+      '<div class="fxl"><span><i class="sp"></i>기준</span><span><i class="b50"></i>1개월 50%</span><span><i class="b80"></i>80%</span>' + (tl.fair !== undefined ? '<span><i class="fv"></i>v11 적정</span>' : "") + "</div>";
+    if (v.forecast) {
+      h += kv("기준 환율", n1(f.spot) + "원 · " + when(f) + (f.chg !== undefined && f.chg !== null ? " <span class='mu'>(" + F.sg(f.chg, 1) + ")</span>" : ""));
+      h += kv("상승확률 1주 · 1개월 · 3개월", ["1w", "1m", "3m"].map(function (k) { return hz[k] ? pc(hz[k].prob_up) : "—"; }).join(" · ") + (m ? " <span class='mu'>" + esc(m.word) + "</span>" : ""));
+      if (m && m.lo50 !== undefined && m.lo50 !== null) h += kv("1개월 범위", "50% " + n1(m.lo50, 0) + "~" + n1(m.hi50, 0) + " · 80% " + n1(m.lo80, 0) + "~" + n1(m.hi80, 0) + "원");
+      if ((f.drivers || []).length) h += kv("1개월 주된 동인", f.drivers.slice(0, 2).map(function (d) { return esc(d.label) + " " + ((d.contrib || 0) > 0 ? "↑" : "↓"); }).join(", ") + " <span class='mu'>↑ = 원화 약세 쪽</span>");
+      if (f.stfv && f.stfv.fair !== null) h += kv("단기 적정가 (STFV)", n1(f.stfv.fair) + "원 · " + F.sg(f.stfv.gap_pct || 0, 1) + "% (" + F.sg(f.stfv.gap_z || 0, 1) + "σ)");
+    }
+    if (v.teamlead && tl.fair !== undefined && tl.fair !== null) {
+      h += kv("v11 적정환율", n1(tl.fair) + "원 · 괴리 " + F.sg(tl.gap || 0, 1) + "원 (" + F.sg(tl.gap_pct || 0, 1) + "%)" + (tl.date !== f.date ? " · " + when(tl) : ""));
+      var mm = tl.momentum || {}, g = function (k) { var x = mm[k] || {}; return esc(x.grade_text || "—") + (x.score !== undefined && x.score !== null ? " " + F.sg(x.score, 2) : ""); };
+      h += kv("v11 모멘텀 1주 / 1개월", g("1w") + " / " + g("1m") + ((mm["1w"] || {}).final ? " <span class='mu'>뉴스 포함 " + esc(mm["1w"].final) + " / " + esc((mm["1m"] || {}).final || "—") + "</span>" : ""));
+      if (tl.scorecard) h += kv("v11 주간 점수판", esc(tl.scorecard.label) + " (" + F.sg(tl.scorecard.total, 0) + ")");
+    }
+    var vf = (f.validation || {})["20"], vt = tl.validation || {};
+    if (vf || vt.oos_rmse) h += kv("검증 (표본외)", (vf ? "1개월 방향 적중 " + pc(vf.hit) + " · 50% 범위 적중 " + pc(vf.cover50) : "") + (vf && vt.oos_rmse ? " · " : "") + (vt.oos_rmse ? "v11 괴리 RMSE " + n1(vt.oos_rmse, 0) + "원" : ""));
+    h += '<div class="note">' + (st.mode === "WHAT-IF" ? "<span class='am'>충격 시나리오에서도 FX 값은 기준일 그대로입니다 (체인 밖 모델).</span> " : "") +
+      "확률은 2010년부터 표본외로 보정한 값이고, 적정환율 괴리는 설명용입니다 (되돌림 시점 예측력 약함).</div>";
+    if (!st.offline) h += '<div class="evs" style="margin-bottom:6px"><a class="dlink" href="' + esc(VK.views.toolUrl(8505)) + '" target="_blank" rel="noopener noreferrer">원/달러 전망 <b>:8505</b> ↗</a>' +
+      '<a class="dlink" href="/fx/teamlead" target="_blank" rel="noopener noreferrer">환율 모니터링 대시보드 v11 ↗</a><a class="dlink" href="/fx/report" target="_blank" rel="noopener noreferrer">원/달러 전망 리포트 ↗</a></div>';
+    return h;
+  }
+
   /* ------------------------------------------------------------ node-specific deep block */
   function special(id, ctx) {
     var st = ctx.st, T = st.tools && st.tools.items ? st.tools.items : [];
@@ -192,7 +243,8 @@ VK.insight = (function () {
     }
     if (/^mac_|^sig_macro$/.test(id)) {
       var mt = tool("macro"), m = mt.metrics;
-      if (!m) return "";
+      var fxh = id === "mac_fed" || id === "mac_bok" ? fxBlock(ctx, tool("fx")) : "";   // D-018: policy-rate nodes carry the USD/KRW models
+      if (!m) return fxh;
       var X = function (g) { return 60 + Math.max(-50, Math.min(50, (g - 2) * 25)); }, Y = function (p) { return 60 - Math.max(-50, Math.min(50, (p - 2) * 25)); };
       var q = '<svg class="quad" viewBox="0 0 120 120"><rect x="60" y="0" width="60" height="60" class="q1"/><rect x="0" y="0" width="60" height="60" class="q2"/>' +
         '<rect x="0" y="60" width="60" height="60" class="q3"/><rect x="60" y="60" width="60" height="60" class="q4"/>' +
@@ -201,7 +253,7 @@ VK.insight = (function () {
         '<circle cx="' + X(m.gdp_yoy).toFixed(1) + '" cy="' + Y(m.core_pce_yoy).toFixed(1) + '" r="5" class="qp"/></svg>';
       return '<div class="sec-t">8501 매크로 국면 (정희강 규칙 재현)</div><div class="quadw">' + q + "<div>" + kv("국면", esc(mt.verdict)) +
         kv("근원 PCE YoY", m.core_pce_yoy.toFixed(2) + "% (" + esc(m.pce_month) + ")") + kv("실질 GDP YoY", F.sg(m.gdp_yoy, 2) + "% (" + esc(m.gdp_quarter) + ")") +
-        '<div class="note">가로 = GDP − 2%, 세로 = PCE − 2%</div></div></div>';
+        '<div class="note">가로 = GDP − 2%, 세로 = PCE − 2%</div></div></div>' + fxh;
     }
     if (id === "eq_cb") {
       var list = (st.cb.all || []).filter(function (c) { return c.put_risk; }).sort(function (a, b) { return a.months_to_put - b.months_to_put; }).slice(0, 7);
@@ -308,8 +360,9 @@ VK.insight = (function () {
     // column 4: relations + cross-check + news
     var dom = { mac: "macro", rat: "rates", eq: "equity" }[n.domain];
     var tt = st.tools && st.tools.items ? st.tools.items.filter(function (i) { return i.id === dom; })[0] : null;
+    var fxt = n.domain === "mac" && st.tools && st.tools.items ? st.tools.items.filter(function (i) { return i.id === "fx"; })[0] : null;
     var c4 = '<div class="sec-t">전이 경로 · 사전 정의 β</div>' + relations(id, st, O) +
-      (tt ? '<div class="sec-t" style="margin-top:6px">담당 모델 교차검증</div>' + VK.views.xcheck(ctx, dom) : "") +
+      (tt || fxt ? '<div class="sec-t" style="margin-top:6px">담당 모델 교차검증</div>' + (tt ? VK.views.xcheck(ctx, dom) : "") + (fxt ? VK.views.xcheck(ctx, "fx") : "") : "") +
       '<div class="sec-t" style="margin-top:6px">관련 뉴스 · LIVE</div><div data-news="' + id + '">' + newsBox(id) + "</div>";
     return '<div class="grid nodep">' +
       card(n.label + " · " + (n.owner || ""), riskChip(r) + " " + '<span class="chip ' + esc(sn.status) + '">' + esc(sn.status) + "</span>", c1, "g1") +
@@ -335,7 +388,7 @@ VK.insight = (function () {
     var th = card("영역별 수준", "노드 수준 평균 · 현재 위치",
       ["mac", "rat", "eq"].map(function (k) { return VK.viz.thermo(lanes[k].name + " · " + { mac: "정희강", rat: "정훈", eq: "김유찬" }[k], lanes[k].temp, lanes[k].label); }).join("") +
       '<div class="sec-t" style="margin-top:6px">1년 상단에 있는 노드 (클릭 → 인사이트)</div><div class="tps">' + top + "</div>", "thl");
-    var ap = st.plan ? card("오늘의 액션 플랜 · 어떻게 대응할지", esc(st.date) + " · VALKYRIE + 담당 모델 (8501 · 8511 · 8512)", '<div class="apl">' + st.plan.desks.map(function (d) {
+    var ap = st.plan ? card("오늘의 액션 플랜 · 어떻게 대응할지", esc(st.date) + " · VALKYRIE + 담당 모델 (8501 · 8511 · 8512 · FX)", '<div class="apl">' + st.plan.desks.map(function (d) {
       var m = { AGREE: "ok", PARTIAL: "pt" }[d.match] || "na";
       return '<div class="apd"><div class="apd-h"><b>' + esc(d.desk) + "</b> <span>" + esc(d.owner) + "</span><em class='m-" + m + "'>" + esc({ ok: "✓ 모델 반영", pt: "△ 참고", na: "" }[m]) + "</em></div>" +
         '<div class="apd-c">' + esc(d.call) + "</div>" + d.items.slice(1, 4).map(function (i) { return '<div class="apd-i">· ' + esc(i.text) + "</div>"; }).join("") + "</div>";

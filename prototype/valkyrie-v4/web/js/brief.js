@@ -147,9 +147,12 @@ VK.brief = (function () {
     }).join("");
     return '<div class="bv-deskw">' + flow + '<div class="bv-desk"><div class="bv-dl"><div class="bv-g sm sweep" data-v="' + (tl.temp || 0) + '">' + VK.viz.gauge(tl.temp, tl.label, (tl.name || "") + " 영역 수준 (현재)", 230) + "</div>" +
       '<ul class="bv-rs">' + (v.reasons || []).map(function (r, i) { return '<li style="animation-delay:' + (0.06 + i * 0.12).toFixed(2) + 's">' + esc(r) + "</li>"; }).join("") + "</ul></div>" +
-      '<div class="bv-dr"><div class="bv-ns">' + nodes + "</div>" + (tool.verdict ? '<div class="bv-tool ' + ({ AGREE: "ok", PARTIAL: "pt" }[tool.match] || "na") + '" data-go="signals"><em>' +
-        esc((tool.owner || "") + " · " + (tool.app || "")) + "</em><b>" + esc(tool.verdict) + (tool.score !== undefined && tool.score !== null ? " " + (+tool.score).toFixed(2) : "") + "</b><span>" +
-        esc(tool.headline || "") + "</span><small>" + esc(tool.matchText || "") + "</small></div>" : "") + "</div></div></div>";
+      '<div class="bv-dr"><div class="bv-ns">' + nodes + "</div>" + toolCard(tool) + toolCard(v.tool2 || {}) + "</div></div></div>";
+  }
+  function toolCard(tool) {   // owner-model verdict under a desk scene (macro carries 8501 and the FX models, D-018)
+    return tool.verdict ? '<div class="bv-tool ' + ({ AGREE: "ok", PARTIAL: "pt" }[tool.match] || "na") + '" data-go="signals"><em>' +
+      esc((tool.owner || "") + " · " + (tool.app || "")) + "</em><b>" + esc(tool.verdict) + (tool.score !== undefined && tool.score !== null ? " " + (+tool.score).toFixed(2) : "") + "</b><span>" +
+      esc(tool.headline || "") + "</span><small>" + esc(tool.matchText || "") + "</small></div>" : "";
   }
   function vSectors(v) {
     var mx = Math.max.apply(null, (v.sectors || []).map(function (s) { return Math.abs(s.changeRate || 0); }).concat([0.5]));

@@ -41,7 +41,7 @@ copy .env.example .env        # 키를 채운다 (없어도 스냅샷으로 동�
 | 인텔리전스 체인 · 노드 인사이트 · 수준 게이지 · 온도계 | 임의 충격 What-If (`/api/state`) |
 | SHOCK 프리셋 What-If · 유사 국면 · 판단 로그 · 리플레이 5개 시점 | 판단 기록 · 보유 기록 · ODIN 발간 승인 |
 | 준비 질문 3개 · 브리핑 플레이어 · 주목 섹터 · 시장 보드(마지막 수집) | 자연어 AI 어시스턴트(Claude) · 실시간 시세 폴링 · 자산별 뉴스 |
-| 담당 모델 판정 (8501 · 8511 · 8512 산출물 반영) | 담당자 Streamlit 앱 링크 · Weekly 보고서 |
+| 담당 모델 판정 (8501 · 8511 · 8512 · FX 산출물 반영) | 담당자 Streamlit 앱 링크 · Weekly 보고서 · FX 리포트 (`/fx/teamlead` · `/fx/report`) |
 
 담당자 모델(연구 스택)은 별도 Streamlit 앱입니다. v4는 이 앱들의 산출물을 **입력**으로 읽습니다.
 
@@ -50,6 +50,21 @@ copy .env.example .env        # 키를 채운다 (없어도 스냅샷으로 동�
 | 8501 | QUANT MACRO TERMINAL (FRED) · Weekly Updates 보고서 | 정희강 | `.\macro\run_macro.ps1` |
 | 8511 | 채권 위기 진단 · 액션 플랜 (Kim filter · 변동성 타깃) | 정훈 | `.\run_bond_app.ps1` |
 | 8512 | 주식 시장 진단 · 액션 플랜 | 김유찬 | `.\.venv\Scripts\streamlit.exe run equity\explainer_app.py --server.port 8512` |
+| 8505 | 원/달러 전망 (방향 확률 · 범위) + 환율 모니터링 대시보드 v11 (적정환율 · 모멘텀) | 정희강 | 저장소 밖 프로젝트 — `pipeline/collect_fx.py`가 읽기 전용으로 실행 (아래 FX) |
+
+## FX — 원/달러 담당 모델 (D-018)
+
+정희강의 FX 프로젝트 두 개를 **체인 밖 담당 모델**로 붙였다. 온톨로지(17 / 24)는 그대로이고, 숫자는 모두 원래 모델이 계산한 값이다.
+
+| 모델 | 무엇을 | 검증 (표본외) |
+|---|---|---|
+| fx_forecast | 서울 15:30 종가의 1주·1개월·3개월 상승확률, 50%·80% 범위, 단기 적정가(STFV), 주된 동인 | 2010~ 1개월 판단일 적중 약 60% · 50% 범위 적중 약 52% |
+| fx_teamlead | v11 적정환율(지수 가중 회귀 · 매주 재추정)과 괴리, 모멘텀 1주·1개월, 주간 점수판 | 2023~ 괴리 RMSE 약 27원 |
+
+- 실행: `.env`에 `FX_FORECAST_DIR` · `FX_TEAMLEAD_DIR` · `FX_PYTHON`(pandas·scipy·scikit-learn이 있는 파이썬)을 적고 `python pipeline/collect_fx.py` (`run.ps1`이 자동 실행, 로컬 서버는 평일 16시 이후 하루 한 번 다시 돈다).
+- 결과 `data/40_FX/fx_models.json`에는 공개 자료로 계산한 숫자만 들어간다 (키·로컬 경로·벤더 원자료 없음 — `check.py`가 확인).
+- 화면: 매크로 판단 근거 줄, 매크로 데스크 액션 플랜, 연준·한은 노드 인사이트(1개월 범위 막대), RESEARCH STACK, 리서치 레일, 브리핑, AI 답변(`[FX 정희강]`). What-if 충격에는 반응하지 않는다고 화면과 AI가 표시한다.
+- 웹(GitHub Pages)은 커밋된 파일을 그대로 쓴다. 저장소에 FX 프로젝트가 없으므로, 웹 숫자를 바꾸려면 새 `fx_models.json`을 커밋한다.
 
 ## 구조
 
@@ -61,7 +76,8 @@ valkyrie-v4/
 │  ├─ ontology.py          17 객체 / 24 관계 · β와 근거(basis) · 의사결정 의미(meaning)
 │  ├─ engine.py            체인 상태 · What-If 충격 전파 · 5개 시점 스냅샷
 │  ├─ risk.py              노드 수준(1년 백분위, 전망 아님) · 스트레스 온도계
-│  ├─ tools.py             8501 / 8511 / 8512 담당자 모델 읽기 → anchors (입력, 충돌 없음)
+│  ├─ tools.py             8501 / 8511 / 8512 / FX 담당자 모델 읽기 → anchors (입력, 충돌 없음)
+│  ├─ fx.py                원/달러 담당 모델 리더 (data/40_FX · 그날까지 값만 · 체인 밖, D-018)
 │  ├─ plan.py              데스크별 액션 플랜 (듀레이션 · 선물 계약 · 주식 비중 · CB/IPO 스탠스)
 │  ├─ briefing.py          매시 브리핑 (템플릿 · 숫자는 엔진만)
 │  ├─ live.py  news.py     NAVER 실시간 시세 · 수급 · 일정 / Google News RSS
@@ -74,6 +90,7 @@ valkyrie-v4/
 │  ├─ collect.py           ECOS · FRED → data/00_RAW
 │  ├─ collect_naver.py     NAVER 증권 (시세 · 수급 · 업종 · 일정 · 뉴스)
 │  ├─ collect_research.py  CB Zero Finder · 38커뮤니케이션 · NAVER 재무
+│  ├─ collect_fx.py        원/달러 담당 모델 2개 실행(읽기 전용) → data/40_FX/fx_models.json
 │  ├─ model.py             data/10_MODEL (daily · ipo · cb · macro_model)
 │  ├─ snapshot.py          data/20_SNAPSHOT + web/data/bundle.js (오프라인 번들)
 │  └─ check.py             수용 검사
@@ -84,6 +101,7 @@ valkyrie-v4/
 │  ├─ 10_MODEL/            모델 테이블
 │  ├─ 20_SNAPSHOT/         리플레이 스냅샷 5개 · 의사결정 로그 샘플
 │  ├─ 30_BOND/             채권 파이프라인 산출물
+│  ├─ 40_FX/               원/달러 담당 모델 산출물 (최신 + 2023-06~ 일별 PIT 기록)
 │  └─ state/               (gitignore) 런타임 기록 — 의사결정 · 보유 · AI 질문 로그
 ├─ demo/                   시연 영상 파이프라인 (record → compose) · SCRIPT.md 발표 스크립트
 ├─ intro/                  소개 페이지 (단일 HTML)

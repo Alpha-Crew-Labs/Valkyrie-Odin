@@ -9,7 +9,7 @@
                 "risk_mac_gdp", "risk_mac_uscpi", "risk_mac_krcpi", "risk_mac_fed", "risk_mac_bok", "risk_rat_ust", "risk_rat_ktb",
                 "risk_rat_curve", "risk_rat_credit", "risk_eq_fin", "risk_eq_val", "risk_eq_ipo", "risk_eq_kospi"];
   var TAB_NOTE = {
-    signals: "현재 수준(온도계)은 전망이 아님 · 대응은 판단 신호와 액션 플랜 · 담당 모델 반영 (8501 · 8511 · 8512)",
+    signals: "현재 수준(온도계)은 전망이 아님 · 대응은 판단 신호와 액션 플랜 · 담당 모델 반영 (8501 · 8511 · 8512 · FX)",
     impact: "24개 사전 정의 관계를 따라 재계산",
     cb: "크레딧 → CB 크로스에셋 브리지 · CB Zero Finder · 38커뮤니케이션 · 시세·재무 (REAL)",
     log: "벤치마크 대비 상대성과 · 적중률 대신 Decision Log",

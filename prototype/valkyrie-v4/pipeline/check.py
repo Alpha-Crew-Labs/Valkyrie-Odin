@@ -49,5 +49,43 @@ sh = e.state(shock={"ust": 50})
 check("3b. UST +50bp lowers KOSPI and raises its risk", sh["nodes"]["eq_kospi"]["value"] < r["nodes"]["eq_kospi"]["value"]
       and sh["nodes"]["eq_kospi"]["market_risk"]["value"] > r["nodes"]["eq_kospi"]["market_risk"]["value"],
       f"{r['nodes']['eq_kospi']['value']:.0f} -> {sh['nodes']['eq_kospi']['value']:.0f} · temp {r['risk']['temps']['all']} -> {sh['risk']['temps']['all']}")
+# ---- D-018: USD/KRW owner models (data/40_FX) — present only where collect_fx.py ran or the file was committed
+import json  # noqa: E402
+import re  # noqa: E402
+from valkyrie import fx as FXM  # noqa: E402
+from valkyrie.tools import Tools  # noqa: E402
+
+if FXM.PATH.exists():
+    raw = FXM.PATH.read_text(encoding="utf-8")
+    doc = json.loads(raw)
+    check("4. FX file has no local paths or keys", not re.search(r"[A-Za-z]:[\\/]|Users[\\/]|api[_ ]?key", raw, re.I))
+    for k in ("forecast", "teamlead"):
+        b = doc.get(k)
+        if not b:
+            print(f"   (no {k} block)")
+            continue
+        h = b["history"]["rows"]
+        dates = [r[0] for r in h]
+        check(f"4. FX {k}: history sorted, unique, ends at as-of", dates == sorted(set(dates)) and dates[-1] <= b["asof"],
+              f"{len(dates)} rows {dates[0]}..{dates[-1]} · as-of {b['asof']} · status {b.get('status')}")
+        if k == "forecast":
+            bands = [b["horizons"][x] for x in b["horizons"]] + [dict(lo80=r[7], lo50=r[5], hi50=r[6], hi80=r[8], prob_up=r[3]) for r in h]
+            check("4. FX forecast: probabilities in [0,1], bands ordered 80%⊃50%",
+                  all(0 <= z["prob_up"] <= 1 and z["lo80"] <= z["lo50"] <= z["hi50"] <= z["hi80"] for z in bands))
+    t = Tools()
+    pit = []
+    for d in SNAPSHOT_DATES + [e.dates[-1]]:
+        rd = e.resolve(d)
+        a = t.anchors(rd).get("fx") or {}
+        pit.append(all(x is None or x <= rd for x in (a.get("forecast_date"), a.get("v11_date"))))
+    check("4. FX values are point-in-time on every snapshot date", all(pit))
+    anc = t.anchors(e.dates[-1])
+    s0, s1 = e.state(None, None, anc), e.state(None, {"ust": 50}, anc)
+    check("4. FX evidence is not moved by a what-if shock (outside the chain)",
+          s0["signals"]["macro"]["fx"] == s1["signals"]["macro"]["fx"] and s0["signals"]["macro"]["dir"] == e.state(None, None, {k: v for k, v in anc.items() if k != "fx"})["signals"]["macro"]["dir"],
+          (s0["signals"]["macro"]["reasons"][-1] if s0["signals"]["macro"].get("fx") else "no FX anchor"))
+else:
+    print("   (data/40_FX/fx_models.json not present — FX checks skipped)")
+
 print("ALL PASS" if ok else "SOME CHECKS FAILED")
 sys.exit(0 if ok else 1)

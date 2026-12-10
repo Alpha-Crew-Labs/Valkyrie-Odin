@@ -9,6 +9,7 @@ RAW = DATA / "00_RAW"
 MODEL = DATA / "10_MODEL"
 SNAPSHOT = DATA / "20_SNAPSHOT"
 BOND = DATA / "30_BOND"         # bond risk pipeline (bond/*.py) inputs + outputs
+FX = DATA / "40_FX"             # USD/KRW owner models (pipeline/collect_fx.py output, D-018)
 STATE = DATA / "state"          # runtime writes: user decisions, approvals
 WEB = ROOT / "web"
 
@@ -28,7 +29,7 @@ def load_env():
             k, v = line.split("=", 1)
             env.setdefault(k.strip(), v.strip().strip("'\""))
     # GitHub Actions passes repository secrets as environment variables (no .env file is written).
-    for k in ("ECOS_API_KEY", "FRED_API_KEY", "ANTHROPIC_API_KEY"):
+    for k in ("ECOS_API_KEY", "FRED_API_KEY", "ANTHROPIC_API_KEY", "FX_FORECAST_DIR", "FX_TEAMLEAD_DIR", "FX_PYTHON"):
         if os.environ.get(k):
             env.setdefault(k, os.environ[k])
     return env

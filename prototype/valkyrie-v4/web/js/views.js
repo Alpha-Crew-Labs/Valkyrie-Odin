@@ -22,7 +22,8 @@ VK.views = (function () {
   /* node -> owner deep-dive (the apps ignore unknown query params today; ?tab= is the proposed contract) */
   var DEEP = {
     mac_gdp: [[8501, "taa", "확률 네트워크 & TAA"]], mac_uscpi: [[8501, "taylor", "테일러 준칙"]], mac_krcpi: [[8501, "taylor", "테일러 준칙"]],
-    mac_fed: [[8501, "liquidity", "연준 유동성"]], mac_bok: [[8501, "taylor", "테일러 준칙"]], sig_macro: [[8501, "taa", "매크로 국면 · TAA"]],
+    mac_fed: [[8501, "liquidity", "연준 유동성"], [8505, "fx", "원/달러 전망"]], mac_bok: [[8501, "taylor", "테일러 준칙"], [8505, "fx", "원/달러 전망"]],
+    sig_macro: [[8501, "taa", "매크로 국면 · TAA"], [8505, "fx", "원/달러 전망"]],
     rat_ust: [[8501, "curve", "수익률 곡선"]], rat_ktb: [[8511, "overview", "채권 위기 진단"]], rat_curve: [[8511, "action", "커브 · 액션 플랜"]],
     rat_credit: [[8511, "action", "신용 판단 · 액션 플랜"]], sig_rates: [[8511, "action", "듀레이션 액션 플랜"], [8511, "timemachine", "타임머신"]],
     eq_val: [[8512, "overview", "코스닥 위험 점수", "kosdaq"]], eq_fin: [["https://ipo-market-report.vercel.app/", null, "IPO Market Report"]],
@@ -188,6 +189,7 @@ VK.views = (function () {
     if (s.id === "sig_equity" && s.cb_demo) h += '<div class="note">CB 브리지: <b>' + esc(s.cb_demo) + "</b></div>";
     var tk = { sig_macro: "macro", sig_rates: "rates", sig_equity: "equity" }[s.id], tt = toolFor(ctx, tk);
     if (tt) h += '<div class="sec"><div class="sec-t">담당 모델 교차검증 · RESEARCH STACK</div>' + xcheck(ctx, tk, true) +
+      (s.id === "sig_macro" && toolFor(ctx, "fx") ? xcheck(ctx, "fx", true) : "") +   // D-018: USD/KRW owner models sit under the macro desk
       '<div class="note">' + esc(tt.basis || "") + (tt.action ? " · " + esc(tt.action) : "") + "</div></div>";
     h += deepLinks(s.id, ctx.st.date);
     return h;
@@ -206,7 +208,7 @@ VK.views = (function () {
     h += "</div>";
     h += '<div class="sec"><div class="sec-t">SHARED DURATION LOGIC</div><div class="fx">' + esc(st.shared_duration.text) + "</div></div>";
     if (st.tools && st.tools.items) h += '<div class="sec"><div class="sec-t">RESEARCH STACK · ' + esc(st.tools.summary) + "</div>" +
-      ["macro", "rates", "equity"].map(function (k) { return xcheck(ctx, k); }).join("") + "</div>";
+      ["macro", "rates", "equity", "fx"].map(function (k) { return xcheck(ctx, k); }).join("") + "</div>";
     if (st.conflict || (st.replay_conflicts || []).length) {
       h += '<div class="sec"><div class="sec-t" style="color:var(--am)">점검 · VALKYRIE 내부 정합성</div>';
       if (st.conflict) h += '<div class="banner">' + esc(st.conflict) + "</div>";

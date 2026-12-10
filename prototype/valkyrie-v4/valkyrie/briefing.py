@@ -105,12 +105,21 @@ def build(st, plan, live=None, now=None):
 
     # 3 ---- macro
     m, mt = sg["macro"], tools.get("macro") or {}
+    fx = tools.get("fx") or {}
+    fxa = m.get("fx") or {}
+    fx_line = ""
+    if fxa.get("spot") is not None:   # D-018: one spoken line from the FX owner models (numbers from the models only)
+        fx_line = f"원/달러 {fxa['spot']:,.0f}원" + (f", 1개월 {fxa['word']}" if fxa.get("word") else "") + \
+                  (f", 상승확률 {fxa['prob_up']['1m'] * 100:.0f}%" if (fxa.get("prob_up") or {}).get("1m") is not None else "") + \
+                  (f", v11 적정 {fxa['fair_v11']:,.0f}원" if fxa.get("fair_v11") is not None else "") + "."
     scenes.append({"id": "macro", "kicker": "MACRO · 정희강", "title": m["call"], "go": "signals",
                    "visual": {"type": "desk", "lane": "mac", "temp": (risk.get("lanes") or {}).get("mac"), "reasons": m["reasons"], "tool": mt,
+                              "tool2": fx if fx.get("plan") else None,
                               "call": m["call"], "dir": m["dir"], "conf": m["confidence"], "action": None,
                               "nodes": _lane_nodes(st, "mac"), "path": LANES["mac"], "edges": _lane_edges("mac")},
                    "narration": [f"매크로, {m['call']}.", short(m["reasons"][0], 80),
-                                 f"8501 정희강, 미국 국면 {mt.get('verdict')}." if mt.get("verdict") not in (None, "대기") else ""]})
+                                 f"8501 정희강, 미국 국면 {mt.get('verdict')}." if mt.get("verdict") not in (None, "대기") else "",
+                                 fx_line]})
 
     # 4 ---- rates (D-013: 8511 duration = volatility-target sizing; direction pressure is VALKYRIE's, said separately)
     r, rt = sg["rates"], tools.get("rates") or {}
@@ -187,4 +196,4 @@ def build(st, plan, live=None, now=None):
         s["ask"] = ASK.get(s["id"])
     return {"edition": ed, "date": st["date"], "scenes": scenes, "presets": presets,
             "generatedAt": datetime.now(KST).isoformat(timespec="seconds"),
-            "note": f"엔진 EOD {st['date']} · 8501 · 8511 · 8512 · LIVE MARKET"}
+            "note": f"엔진 EOD {st['date']} · 8501 · 8511 · 8512 · FX · LIVE MARKET"}

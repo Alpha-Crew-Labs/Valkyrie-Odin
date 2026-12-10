@@ -8,6 +8,7 @@ import json
 import math
 from datetime import date as Date
 
+from . import fx as FXM
 from . import ontology as O
 from . import risk as RK
 from .paths import MODEL, RAW
@@ -429,14 +430,17 @@ class Engine:
         cyc_txt = {"HIKING": "인상 사이클", "EASING": "인하 사이클", "HOLD": "동결 국면"}[cycle]
         cyc_last = f"최근 {cyc_date} {sgn(cyc_bp, 0)}bp" if cyc_date else "최근 1년 변경 없음"
         am = anchors.get("macro") or {}
+        af = anchors.get("fx") or {}       # D-018: USD/KRW owner models — evidence line only, never moves m_dir or confidence
         macro = {"id": "sig_macro", "title": "금리경로 전망", "owner": "정희강", "call": m_call, "dir": m_dir, "us_regime": am or None,
+                 "fx": af or None,
                  "confidence": round(clamp(55 + 18 * abs(gap), 50, 92)), "cycle": cycle,
                  "rule": ("사이클(최근 1년 내 마지막 기준금리 변경 방향) × 테일러 갭(적정금리 − 기준금리; "
                           "≥ +0.75%p HAWKISH, ≤ −0.50%p DOVISH)"),
                  "reasons": [
                      f"{cyc_txt} ({cyc_last}) · 테일러 적정 {taylor:.2f}% vs 기준금리 {bok:.2f}% (갭 {sgn(gap, 2)}%p)",
                      f"KR CPI {kr_cpi:.2f}% · 익월 예측 {nodes['mac_krcpi']['value']:.2f}%",
-                     f"Fed Funds {nodes['mac_fed']['value']:.2f}% (60영업일 {sgn(fed60, 0)}bp)" + (f" · 8501 US 국면 {am['regime']}" if am.get("regime") else "")],
+                     f"Fed Funds {nodes['mac_fed']['value']:.2f}% (60영업일 {sgn(fed60, 0)}bp)" + (f" · 8501 US 국면 {am['regime']}" if am.get("regime") else "")]
+                 + [x for x in [FXM.reason_line(af, shocked=bool(shock))] if x],
                  "evidence": ["mac_bok", "mac_krcpi", "mac_fed"]}
 
         ust20 = (r["ust10"] - self.lag(r["date"], 20, "ust10")) * 100
