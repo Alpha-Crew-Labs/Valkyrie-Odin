@@ -191,7 +191,7 @@ VK.insight = (function () {
     h += '<div class="note">' + (st.mode === "WHAT-IF" ? "<span class='am'>충격 시나리오에서도 FX 값은 기준일 그대로입니다 (체인 밖 모델).</span> " : "") +
       "확률은 2010년부터 표본외로 보정한 값이고, 적정환율 괴리는 설명용입니다 (되돌림 시점 예측력 약함).</div>";
     if (!st.offline) h += '<div class="evs" style="margin-bottom:6px"><a class="dlink" href="' + esc(VK.views.toolUrl(8505)) + '" target="_blank" rel="noopener noreferrer">원/달러 전망 <b>:8505</b> ↗</a>' +
-      '<a class="dlink" href="/fx/teamlead" target="_blank" rel="noopener noreferrer">환율 모니터링 대시보드 v11 ↗</a><a class="dlink" href="/fx/report" target="_blank" rel="noopener noreferrer">원/달러 전망 리포트 ↗</a></div>';
+      '<a class="dlink" href="/fx/teamlead" target="_blank" rel="noopener noreferrer">채권리서치 원달러 Quant 모델 (1) ↗</a><a class="dlink" href="/fx/report" target="_blank" rel="noopener noreferrer">채권리서치 원달러 Quant 모델 (2) ↗</a></div>';
     return h;
   }
 
@@ -353,7 +353,7 @@ VK.insight = (function () {
     if (!isSig && plan) {   // how we respond: the desk action plan for this object's domain (VALKYRIE + owner model)
       var dk = plan.desks.filter(function (d) { return d.desk === { mac: "매크로", rat: "채권", eq: "주식" }[n.domain]; })[0];
       if (dk) c3 += '<div class="sec-t" style="margin-top:6px">대응 · ' + esc(dk.desk) + " 데스크 액션 플랜 (" + esc(dk.owner) + ")</div>" +
-        '<div class="act-h" style="border-color:var(--cy);font-size:11.5px">' + esc(dk.call) + "</div>" +
+        '<div class="act-h" style="border-color:var(--cy);font-size:calc(13.1px*var(--fz,1))">' + esc(dk.call) + "</div>" +
         dk.items.slice(0, 3).map(function (i) { return '<div class="act-i"><em>' + esc(i.src) + "</em><b>" + esc(i.text) + "</b><span>" + esc(i.why || "") + "</span></div>"; }).join("");
     }
     c3 += special(id, ctx);

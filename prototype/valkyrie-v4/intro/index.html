@@ -408,7 +408,7 @@ dialog.lb button{position:absolute;right:0;top:-2px;font:500 12px var(--f-mono);
     <div class="kpi" role="listitem"><div class="v">6<small>ms</small></div><div class="l">유사 국면 상위 3개 검색 (목표 10초 이내)</div><span class="tag meas">실측</span></div>
     <div class="kpi" role="listitem"><div class="v">+215.5<small>bp</small></div><div class="l">5월 4일 실제 판단의 D+60 성과 (국고 3년 대비)</div><span class="tag meas">FINAL</span></div>
     <div class="kpi" role="listitem"><div class="v">3/3</div><div class="l">담당 모델 3개(8501·8511·8512) 반영, 충돌 없음</div><span class="tag impl">구현</span></div>
-    <div class="kpi" role="listitem"><div class="v">$0.05</div><div class="l">AI 질의 1건 비용 · 응답 16초 (Claude Sonnet 5.5)</div><span class="tag meas">실측</span></div>
+    <div class="kpi" role="listitem"><div class="v">$0.10</div><div class="l">AI 질의 1건 비용 (Claude Opus 5.5 · Sonnet 5.5 실측 $0.05에 단가 2배 적용)</div><span class="tag est">추정</span></div>
   </div>
 
   <!-- ================= 1. RESULTS ================= -->
@@ -570,7 +570,7 @@ dialog.lb button{position:absolute;right:0;top:-2px;font:500 12px var(--f-mono);
         <div class="col"><h4>담당 모델 (Streamlit)</h4>
           <ul><li><span class="mono">8501</span><br><b>매크로 퀀트 터미널</b> · 정희강</li><li><span class="mono">8511</span><br><b>채권 위기 진단 &amp; 액션 플랜</b> · 정훈</li><li><span class="mono">8512</span><br><b>주식 시장 진단 &amp; 액션 플랜</b> · 김유찬</li></ul></div>
         <div class="col core"><h4>VALKYRIE 엔진 · 4134</h4>
-          <ul><li><b>온톨로지</b> 지표 17 · 연결 24</li><li><b>가상 충격(What-if)</b> 전파 · 계산식</li><li><b>판단 로그</b> · 과거 시점 재현</li><li><b>유사 국면 탐색</b> 코사인 유사도</li><li><b>AI 어시스턴트</b> Claude Sonnet 5.5</li></ul></div>
+          <ul><li><b>온톨로지</b> 지표 17 · 연결 24</li><li><b>가상 충격(What-if)</b> 전파 · 계산식</li><li><b>판단 로그</b> · 과거 시점 재현</li><li><b>유사 국면 탐색</b> 코사인 유사도</li><li><b>AI 어시스턴트</b> Claude Opus 5.5</li></ul></div>
         <div class="col"><h4>산출물</h4>
           <ul><li><b>데스크별 액션 플랜</b></li><li><b>매시 정각 마켓 브리핑</b> 음성·자막</li><li><b>Weekly Updates 보고서</b> A4 PDF</li><li><b>오딘 게시</b> 초안 → 승인 → 게시</li><li><b>시연 영상</b> 자동 녹화·자막</li></ul></div>
       </div>
@@ -781,7 +781,7 @@ dialog.lb button{position:absolute;right:0;top:-2px;font:500 12px var(--f-mono);
             <tr><td><b>IPO·CB 표본</b></td><td>가상 IPO 약 100건 · CB 약 50건</td><td>38커뮤니케이션 · CB Zero Finder(DART) · NAVER 실데이터</td><td>실제 판단에 쓰려면 실제 표본 필요 (D-001)</td></tr>
             <tr><td><b>채권 판단 표기</b></td><td>SHORT DURATION</td><td>듀레이션 축소 · 위험 축소 (3.37년)</td><td>8511 듀레이션은 방향 예측이 아닌 변동성 기반 위험 조절 (D-013)</td></tr>
             <tr><td><b>외부 호출</b></td><td>시연 중 0건, 9/29 동결</td><td>실시간 수집 + 실패 시 스냅샷 대체, 오프라인 모드</td><td>투자 데이터는 최신이어야 한다는 팀 결정 (D-007)</td></tr>
-            <tr><td><b>명령창</b></td><td>준비 질문 3개 캐시 + 자유 입력만 LLM</td><td>모든 질문을 Claude Sonnet 5.5가 도구 호출로 답변, 규칙 라우터는 대체용</td><td>자유 질의에 즉답하는 운용 의사결정 도구로 확장 (D-008)</td></tr>
+            <tr><td><b>명령창</b></td><td>준비 질문 3개 캐시 + 자유 입력만 LLM</td><td>모든 질문을 Claude Opus 5.5가 도구 호출로 답변, 규칙 라우터는 대체용</td><td>자유 질의에 즉답하는 운용 의사결정 도구로 확장 (D-008)</td></tr>
             <tr><td><b>실행 형태</b></td><td>로컬 단일 HTML</td><td>로컬 서버(run.ps1, 127.0.0.1:4134) + 오프라인 번들</td><td>실시간 데이터와 AI 연결을 위해</td></tr>
             <tr><td><b>첫 화면</b></td><td>오딘 목업의 VALKYRIE 탭</td><td>질문창 첫 화면 → 체인, 결론 3종 금색 강조</td><td>멘토 피드백 '킥이 안 보인다' 반영 (D-016)</td></tr>
             <tr><td><b>유사 국면 검색</b></td><td>10초 이내</td><td>약 6ms</td><td>실측</td></tr>
