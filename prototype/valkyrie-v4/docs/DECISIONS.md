@@ -222,6 +222,7 @@ Each VALKYRIE terminal signal is shown next to the owner's own model for the sam
 - **Human stays in the loop:** "apply to chain", "record decision" and "publish draft" are user clicks; the AI never writes to the decision log by itself.
 - **Fallback:** without an API key or SDK, the deterministic keyword router (`valkyrie/command.py`) still answers the three preset questions.
 - **Cost (measured 2026-09-30, Sonnet 5.5, medium effort):** status question ≈ $0.05 (16 s), what-if with two scenarios ≈ $0.09 (31 s). The system prompt is cached.
+- **Update 2026-12-10 (user):** the default model is now Claude Opus 5.5 (`claude-opus-5-5`); Sonnet 5.5 and Haiku 4.5 stay switchable through `VALKYRIE_AI_MODEL`. Opus 5.5 list prices are twice Sonnet 5.5 ($4 / $20 vs $2 / $10 per MTok input / output), so the costs above become about $0.10 and $0.18 per question. That is an estimate from list prices, not a new measurement. Request settings are unchanged: adaptive thinking, medium effort, server-side refusal fallback.
 - **Secrets:** `ANTHROPIC_API_KEY` lives in `대시보드/.env` (gitignored) and is read only by the server; the browser never sees it.
 
 ## D-007 · 2026-09-30 · Live data policy

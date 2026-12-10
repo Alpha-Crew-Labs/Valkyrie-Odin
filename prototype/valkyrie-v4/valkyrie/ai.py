@@ -31,8 +31,9 @@ except ImportError:      # the rest of the server keeps working; /api/ai reports
     anthropic = None
 
 KST = timezone(timedelta(hours=9))
-# claude-sonnet-5-5 (default, user choice 2026-09-30) · claude-haiku-4-5 (cheaper; no effort/adaptive thinking) · claude-opus-5-5
-MODEL = os.environ.get("VALKYRIE_AI_MODEL", "claude-sonnet-5-5")
+# claude-opus-5-5 (default, user choice 2026-12-10) · claude-sonnet-5-5 (half the price; default until 2026-12-10)
+# · claude-haiku-4-5 (cheaper; no effort/adaptive thinking)
+MODEL = os.environ.get("VALKYRIE_AI_MODEL", "claude-opus-5-5")
 EFFORT = os.environ.get("VALKYRIE_AI_EFFORT", "medium")
 LEGACY = MODEL.startswith("claude-haiku")        # Haiku 4.5: budget thinking, no output_config.effort, no display updates
 MAX_TURNS = 8
@@ -43,7 +44,7 @@ PRICES = {   # $/MTok (2026-09): input, output, cache write (1.25x), cache read
     "claude-haiku-4-5": {"in": 1.0, "out": 5.0, "cache_w": 1.25, "cache_r": 0.10},
     "claude-opus-5-5": {"in": 4.0, "out": 20.0, "cache_w": 5.0, "cache_r": 0.20},
 }
-PRICE = PRICES.get(MODEL, PRICES["claude-sonnet-5-5"])
+PRICE = PRICES.get(MODEL, PRICES["claude-opus-5-5"])
 
 SHOCK_KEYS = ("ust", "uscpi", "gdp", "bok", "credit_level")
 DESK_OF = {"mac": "매크로", "rat": "채권", "eq": "주식"}

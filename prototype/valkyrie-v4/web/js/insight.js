@@ -353,7 +353,7 @@ VK.insight = (function () {
     if (!isSig && plan) {   // how we respond: the desk action plan for this object's domain (VALKYRIE + owner model)
       var dk = plan.desks.filter(function (d) { return d.desk === { mac: "매크로", rat: "채권", eq: "주식" }[n.domain]; })[0];
       if (dk) c3 += '<div class="sec-t" style="margin-top:6px">대응 · ' + esc(dk.desk) + " 데스크 액션 플랜 (" + esc(dk.owner) + ")</div>" +
-        '<div class="act-h" style="border-color:var(--cy);font-size:11.5px">' + esc(dk.call) + "</div>" +
+        '<div class="act-h" style="border-color:var(--cy);font-size:calc(13.1px*var(--fz,1))">' + esc(dk.call) + "</div>" +
         dk.items.slice(0, 3).map(function (i) { return '<div class="act-i"><em>' + esc(i.src) + "</em><b>" + esc(i.text) + "</b><span>" + esc(i.why || "") + "</span></div>"; }).join("");
     }
     c3 += special(id, ctx);
