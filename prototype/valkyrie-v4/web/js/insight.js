@@ -170,7 +170,7 @@ VK.insight = (function () {
     var st = ctx.st, f = v.forecast || {}, tl = v.teamlead || {}, hz = f.h || {}, m = hz["1m"], when = function (b) {
       return esc(b.date) + (b.src === "history" ? " <span class='mu'>기록 (그날까지 자료)</span>" : " <span class='mu'>종가</span>") + (b.stale ? " <span class='am'>오래된 값</span>" : "");
     };
-    var h = '<div class="sec-t">원/달러 FX (정희강 · 체인 밖 담당 모델) · ' + esc(t.verdict) + "</div>";
+    var h = '<div class="sec-t fxsec">원/달러 FX (정희강 · 체인 밖 담당 모델) · ' + esc(t.verdict) + "</div>";
     if (m && m.lo80 !== undefined && m.lo80 !== null) h += fxBand(m, f.spot, tl.fair) +
       '<div class="fxl"><span><i class="sp"></i>기준</span><span><i class="b50"></i>1개월 50%</span><span><i class="b80"></i>80%</span>' + (tl.fair !== undefined ? '<span><i class="fv"></i>v11 적정</span>' : "") + "</div>";
     if (v.forecast) {

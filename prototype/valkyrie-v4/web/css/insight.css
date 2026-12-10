@@ -110,3 +110,8 @@
 .bookf input{width:52px;background:#0B1018;border:1px solid var(--line);border-radius:3px;color:var(--fg);font:inherit;font-size:10px;padding:2px 4px;text-align:right}
 .bookf button{background:var(--cy);color:#04111A;border:0;border-radius:3px;font:inherit;font-size:9.4px;font-weight:800;padding:3px 9px;cursor:pointer;letter-spacing:.06em}
 .bookf button:disabled{opacity:.5;cursor:default}
+
+/* rail FX → BOK insight: one pulse on the 원/달러 block so the eye lands on it (D-018) */
+.fxsec.flash{animation:fxflash 1.4s ease-out 1}
+@keyframes fxflash{0%{color:var(--cy);background:rgba(34,184,207,.16)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){ .fxsec.flash{animation:none} }
