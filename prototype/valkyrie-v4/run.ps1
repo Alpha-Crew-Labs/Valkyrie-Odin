@@ -22,9 +22,11 @@ function Step($name, $script, [switch]$Soft) {
 
 if (-not $ServeOnly) {
     if (-not $Offline) {
-        Step "00_RAW  ECOS / FRED" "pipeline\collect.py" -Soft
+        # Same order as CI (.github/workflows/pages.yml): collect.py reads the KOSPI/KOSDAQ closes
+        # from the OHLCV files collect_naver.py writes, so NAVER has to run first.
         Step "00_RAW  Naver Finance" "pipeline\collect_naver.py" -Soft
         Step "00_RAW  research (CB Zero Finder / 38 / NAVER)" "pipeline\collect_research.py" -Soft
+        Step "00_RAW  ECOS / FRED" "pipeline\collect.py" -Soft
         Step "40_FX   USD/KRW owner models (FX_*_DIR in .env)" "pipeline\collect_fx.py" -Soft
     }
     Step "10_MODEL" "pipeline\model.py"
