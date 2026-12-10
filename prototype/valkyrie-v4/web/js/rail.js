@@ -16,9 +16,9 @@
       // D-018: USD/KRW owner models (their numbers are in the chain view via data/40_FX; these open the full tools)
       { mark: "FX", name: "원/달러 전망 · 방향·범위", tag: "STREAMLIT", url: local(8505), probe: true, local: true,
         hint: ":8505 · fx_forecast 대시보드", webAct: "fx", webHint: "한은 노드 인사이트 · 원/달러 블록" },
-      { mark: "v11", name: "환율 모니터링 대시보드 v11", tag: "HTML", url: "/fx/teamlead", probe: true, local: true, hideOnWeb: true,
+      { mark: "v11", name: "채권리서치 원달러 Quant 모델 (1)", tag: "HTML", url: "/fx/teamlead", probe: true, local: true, hideOnWeb: true,
         hint: "적정환율 · 방향 시그널 · 최신본" },
-      { mark: "R", name: "원/달러 전망 리포트", tag: "HTML", url: "/fx/report", probe: true, local: true, hideOnWeb: true,
+      { mark: "R", name: "채권리서치 원달러 Quant 모델 (2)", tag: "HTML", url: "/fx/report", probe: true, local: true, hideOnWeb: true,
         hint: "fx_forecast 보고용 리포트 · 최신본" }
     ] },
     { owner: "정훈", domain: "RATES", items: [

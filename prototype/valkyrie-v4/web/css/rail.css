@@ -1,7 +1,7 @@
 /* VALKYRIE v4 · research rail (team tool sidebar) — same grammar as v3 research-rail.css.
    Collapsed to an icon strip; expands over the app on hover / focus / tap.
    The app grid is never re-laid-out: only the page gutter (body padding-left) changes. */
-:root{--rail-w:46px;--rail-open:284px}
+:root{--rail-w:46px;--rail-open:324px}
 body{padding-left:var(--rail-w)}
 
 .rrail{position:fixed;left:0;top:0;bottom:0;z-index:80;width:var(--rail-w);display:flex;flex-direction:column;gap:2px;padding:9px 0;
