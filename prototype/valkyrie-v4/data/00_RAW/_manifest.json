@@ -1,96 +1,43 @@
 {
-  "collectedAt": "2026-11-27T18:10:12.750586+00:00",
+  "collectedAt": "2026-12-11T01:31:23.545913+00:00",
   "start": "2023-01-01",
-  "end": "2026-11-28",
+  "end": "2026-12-11",
   "series": {
     "bok_rate": {
-      "source": "한국은행 ECOS + 공개 시장금리 최신값 이어붙임",
+      "source": "한국은행 ECOS",
       "stat": "722Y001",
       "item": "0101000",
       "cycle": "D",
       "label": "한국은행 기준금리",
-      "rows": 1428,
-      "last": "2026-11-28"
+      "rows": 1438,
+      "last": "2026-12-08"
     },
     "ktb3": {
-      "source": "한국은행 ECOS + 공개 시장금리 최신값 이어붙임",
+      "source": "한국은행 ECOS",
       "stat": "817Y002",
       "item": "010200000",
       "cycle": "D",
       "label": "국고채(3년)",
-      "rows": 940,
-      "last": "2026-11-27"
+      "rows": 965,
+      "last": "2026-12-10"
     },
     "ktb10": {
-      "source": "한국은행 ECOS + 공개 시장금리 최신값 이어붙임",
+      "source": "한국은행 ECOS",
       "stat": "817Y002",
       "item": "010210000",
       "cycle": "D",
       "label": "국고채(10년)",
-      "rows": 940,
-      "last": "2026-11-27"
+      "rows": 965,
+      "last": "2026-12-10"
     },
     "corp_aa3": {
-      "source": "한국은행 ECOS + 공개 시장금리 최신값 이어붙임",
+      "source": "한국은행 ECOS",
       "stat": "817Y002",
       "item": "010300000",
       "cycle": "D",
       "label": "회사채(3년, AA-)",
-      "rows": 940,
-      "last": "2026-11-26"
-    },
-    "kospi": {
-      "source": "한국은행 ECOS + 공개 시세 종가 이어붙임",
-      "stat": "802Y001",
-      "item": "0001000",
-      "cycle": "D",
-      "label": "KOSPI지수",
-      "rows": 953,
-      "last": "2026-11-27"
-    },
-    "kosdaq": {
-      "source": "한국은행 ECOS + 공개 시세 종가 이어붙임",
-      "stat": "802Y001",
-      "item": "0089000",
-      "cycle": "D",
-      "label": "KOSDAQ지수",
-      "rows": 953,
-      "last": "2026-11-27"
-    },
-    "ust10": {
-      "source": "FRED (fredgraph.csv)",
-      "id": "DGS10",
-      "label": "미국채 10년 (Treasury Constant Maturity)",
-      "rows": 974,
-      "last": "2026-11-24"
-    },
-    "us_cpi_index": {
-      "source": "FRED (fredgraph.csv)",
-      "id": "CPIAUCSL",
-      "label": "US CPI-U (SA)",
-      "rows": 45,
-      "last": "2026-10-01"
-    },
-    "fed_funds": {
-      "source": "FRED (fredgraph.csv)",
-      "id": "DFF",
-      "label": "Federal Funds Effective Rate",
-      "rows": 1424,
-      "last": "2026-11-24"
-    },
-    "us_core_pce": {
-      "source": "FRED (fredgraph.csv)",
-      "id": "PCEPILFE",
-      "label": "US Core PCE Price Index (SA)",
-      "rows": 46,
-      "last": "2026-10-01"
-    },
-    "us_gdp_real": {
-      "source": "FRED (fredgraph.csv)",
-      "id": "GDPC1",
-      "label": "US Real GDP (SAAR, chained 2017$)",
-      "rows": 15,
-      "last": "2026-07-01"
+      "rows": 965,
+      "last": "2026-12-10"
     },
     "kr_cpi_index": {
       "source": "한국은행 ECOS",
@@ -98,9 +45,26 @@
       "item": "0",
       "cycle": "M",
       "label": "소비자물가지수 총지수(2020=100)",
-      "rows": 44,
-      "last": "2026-08-01",
-      "stale": true
+      "rows": 47,
+      "last": "2026-11-01"
+    },
+    "kospi": {
+      "source": "한국은행 ECOS",
+      "stat": "802Y001",
+      "item": "0001000",
+      "cycle": "D",
+      "label": "KOSPI지수",
+      "rows": 962,
+      "last": "2026-12-10"
+    },
+    "kosdaq": {
+      "source": "한국은행 ECOS",
+      "stat": "802Y001",
+      "item": "0089000",
+      "cycle": "D",
+      "label": "KOSDAQ지수",
+      "rows": 962,
+      "last": "2026-12-10"
     },
     "kr_gdp_qoq": {
       "source": "한국은행 ECOS",
@@ -108,9 +72,43 @@
       "item": "10111",
       "cycle": "Q",
       "label": "국내총생산(실질, 계절조정, 전기비)",
-      "rows": 14,
-      "last": "2026-04-01",
-      "stale": true
+      "rows": 15,
+      "last": "2026-07-01"
+    },
+    "ust10": {
+      "source": "FRED (FRED API)",
+      "id": "DGS10",
+      "label": "미국채 10년 (Treasury Constant Maturity)",
+      "rows": 984,
+      "last": "2026-12-09"
+    },
+    "us_cpi_index": {
+      "source": "FRED (FRED API)",
+      "id": "CPIAUCSL",
+      "label": "US CPI-U (SA)",
+      "rows": 46,
+      "last": "2026-11-01"
+    },
+    "fed_funds": {
+      "source": "FRED (FRED API)",
+      "id": "DFF",
+      "label": "Federal Funds Effective Rate",
+      "rows": 1439,
+      "last": "2026-12-09"
+    },
+    "us_core_pce": {
+      "source": "FRED (FRED API)",
+      "id": "PCEPILFE",
+      "label": "US Core PCE Price Index (SA)",
+      "rows": 46,
+      "last": "2026-10-01"
+    },
+    "us_gdp_real": {
+      "source": "FRED (FRED API)",
+      "id": "GDPC1",
+      "label": "US Real GDP (SAAR, chained 2017$)",
+      "rows": 15,
+      "last": "2026-07-01"
     }
   }
 }
