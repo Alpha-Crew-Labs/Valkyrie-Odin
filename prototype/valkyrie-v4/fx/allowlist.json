@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "note": "What may be public under prototype/valkyrie-v4/fx/. Read by fx/sync_from_owner.py (what to copy from the owner's live projects) and by scripts/public_repo_guard.py (default deny under fx/). Patterns are pathlib globs: '*' stays inside one folder. Editing this file can only narrow what is public: the guard's own rules (keys, Bloomberg, DRM-locked files, third-party material, archives) and its fixed fx/ deny list (FX_DENY) still apply to every path listed here. 'never' is the plain-language summary of those rules.",
+  "repo_owned": [
+    "README.md",
+    "requirements.txt",
+    "allowlist.json",
+    "sync_from_owner.py",
+    "SYNC_MANIFEST.json",
+    ".gitignore",
+    ".gitattributes"
+  ],
+  "projects": {
+    "fx_forecast": {
+      "env": "FX_FORECAST_DIR",
+      "what": "원/달러 방향 확률 · 분위수 범위 (fx_forecast, 담당 정희강) — 채권리서치 원달러 Quant 모델 (2)",
+      "code": [
+        "app_fx.py",
+        "run_fx.py",
+        ".streamlit/config.toml",
+        "fxnow/*.py",
+        "fxnow/sources/*.py",
+        "tests/test_fx.py"
+      ],
+      "inputs": [
+        "inputs/manual_inputs.json"
+      ],
+      "data": [
+        "data_cache/ecos/301Y013_*",
+        "data_cache/ecos/731Y003_*",
+        "data_cache/ecos/817Y002_*",
+        "data_cache/ecos/items_*",
+        "data_cache/fred/RIFSPPFAAD90NB.*",
+        "data_cache/treasury/*",
+        "data_cache/bis/*",
+        "data_cache/backtest/*",
+        "data_cache/bop/*"
+      ],
+      "repo_owned": [
+        "README.md"
+      ]
+    },
+    "fx_teamlead": {
+      "env": "FX_TEAMLEAD_DIR",
+      "what": "v11 적정환율 · 모멘텀 · 점수판 (fx_teamlead) — 채권리서치 원달러 Quant 모델 (1). 공개 화면은 VALKYRIE가 새로 그린다 (valkyrie/fx_page.py)",
+      "code": [
+        "run_lead.py",
+        "requirements.txt",
+        "leadfx/*.py",
+        "leadfx/sources/*.py"
+      ],
+      "inputs": [
+        "inputs/news.json"
+      ],
+      "data": [
+        "data_cache/ecos/301Y013_*",
+        "data_cache/ecos/731Y003_*",
+        "data_cache/ecos/817Y002_*",
+        "data_cache/fred/DGS2.*"
+      ],
+      "repo_owned": [
+        "README.md"
+      ]
+    }
+  },
+  "never": [
+    "third-party internal material (the original model owner's folder)",
+    "vendor raw data (Bloomberg) and the scripts that extract it",
+    "caches whose terms forbid or do not confirm redistribution: */data_cache/{yahoo,smbs,seibro,freesis,tradedata}/ (fetched at run time; CI keeps them in the Actions cache only)",
+    "ECOS tables compiled by the Korea Exchange (802Y001: KOSPI, foreign net buying) and ECOS / FRED series not listed above",
+    "the original dashboard page with its fonts and logo, the owners' outputs/ (their own reports and spreadsheets) and research/ folders",
+    "owner-PC launchers and share bundles (*.bat, register_weekly_task.ps1, make_share.py, dist/)",
+    "key files and key memos (ECOS / FRED key text files, *_key.cfg, .streamlit/secrets.toml)",
+    "the owner projects' own README.md (replaced by the public README.md in this folder), fx_teamlead/tests (needs the private template)"
+  ]
+}

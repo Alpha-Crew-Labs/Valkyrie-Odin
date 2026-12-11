@@ -190,8 +190,10 @@ VK.insight = (function () {
     if (vf || vt.oos_rmse) h += kv("검증 (표본외)", (vf ? "1개월 방향 적중 " + pc(vf.hit) + " · 50% 범위 적중 " + pc(vf.cover50) : "") + (vf && vt.oos_rmse ? " · " : "") + (vt.oos_rmse ? "v11 괴리 RMSE " + n1(vt.oos_rmse, 0) + "원" : ""));
     h += '<div class="note">' + (st.mode === "WHAT-IF" ? "<span class='am'>충격 시나리오에서도 FX 값은 기준일 그대로입니다 (체인 밖 모델).</span> " : "") +
       "확률은 2010년부터 표본외로 보정한 값이고, 적정환율 괴리는 설명용입니다 (되돌림 시점 예측력 약함).</div>";
-    if (!st.offline) h += '<div class="evs" style="margin-bottom:6px"><a class="dlink" href="' + esc(VK.views.toolUrl(8505)) + '" target="_blank" rel="noopener noreferrer">원/달러 전망 <b>:8505</b> ↗</a>' +
-      '<a class="dlink" href="/fx/teamlead" target="_blank" rel="noopener noreferrer">채권리서치 원달러 Quant 모델 (1) ↗</a><a class="dlink" href="/fx/report" target="_blank" rel="noopener noreferrer">채권리서치 원달러 Quant 모델 (2) ↗</a></div>';
+    // (1)/(2): the server serves the newest owner output (/fx/...); the public web and file:// open the static pages in web/fx/
+    var fxp = st.offline ? { tl: "fx/teamlead.html", rp: "fx/report.html" } : { tl: "/fx/teamlead", rp: "/fx/report" };
+    h += '<div class="evs" style="margin-bottom:6px">' + (st.offline ? "" : '<a class="dlink" href="' + esc(VK.views.toolUrl(8505)) + '" target="_blank" rel="noopener noreferrer">원/달러 전망 <b>:8505</b> ↗</a>') +
+      '<a class="dlink" href="' + fxp.tl + '" target="_blank" rel="noopener noreferrer">채권리서치 원달러 Quant 모델 (1) ↗</a><a class="dlink" href="' + fxp.rp + '" target="_blank" rel="noopener noreferrer">채권리서치 원달러 Quant 모델 (2) ↗</a></div>';
     return h;
   }
 

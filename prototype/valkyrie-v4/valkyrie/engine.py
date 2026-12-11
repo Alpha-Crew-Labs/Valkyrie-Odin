@@ -13,7 +13,18 @@ from . import ontology as O
 from . import risk as RK
 from .paths import MODEL, RAW
 
-SNAPSHOT_DATES = ["2026-05-04", "2026-06-15", "2026-07-27", "2026-08-17", "2026-09-30"]
+SNAPSHOT_DATES = ["2026-05-04", "2026-06-15", "2026-07-27", "2026-08-17", "2026-09-30"]   # fixed REPLAY history
+
+
+def snapshot_dates(dates):
+    """Snapshot dates of a build: the fixed REPLAY history (SNAPSHOT_DATES, the last one is the 2026-09-30 demo) plus the
+    newest engine date, so the public site boots from the latest EOD instead of the demo freeze (D-019)."""
+    last = dates[-1] if dates else None
+    out = [d for d in SNAPSHOT_DATES if last is None or d <= last]
+    if last and (not out or last > out[-1]):
+        out.append(last)
+    return out
+
 
 # Preset what-if scenarios (all in bp except credit_level which is an absolute AA- spread)
 PRESETS = {

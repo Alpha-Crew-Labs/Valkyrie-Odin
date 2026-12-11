@@ -80,3 +80,16 @@ prototype/valkyrie-v4/macro/reports/
 prototype/valkyrie-v4/macro/assets/hanwha_am_logo.svg
 *.mp4
 *.mp3
+
+# Never in this public repo (scripts/public_repo_guard.py enforces the same, since `git add -f` bypasses this file):
+# vendor raw data, DRM-locked documents, a third party's internal material, share bundles, key memos
+*블룸버그*
+*[Bb]loomberg*
+*환율RAW*
+*팀장님 자료*
+*.zip
+*.7z
+*.rar
+*withkey*
+*_key.cfg
+*[Aa][Pp][Ii].txt

@@ -33,8 +33,9 @@ except ImportError:      # the rest of the server keeps working; /api/ai reports
 KST = timezone(timedelta(hours=9))
 # claude-opus-5-5 (default, user choice 2026-12-10) · claude-sonnet-5-5 (half the price; default until 2026-12-10)
 # · claude-haiku-4-5 (cheaper; no effort/adaptive thinking)
-MODEL = os.environ.get("VALKYRIE_AI_MODEL", "claude-opus-5-5")
-EFFORT = os.environ.get("VALKYRIE_AI_EFFORT", "medium")
+_ENV = load_env()      # .env counts too (MIGRATION.md puts these there); a real environment variable wins
+MODEL = os.environ.get("VALKYRIE_AI_MODEL") or _ENV.get("VALKYRIE_AI_MODEL") or "claude-opus-5-5"
+EFFORT = os.environ.get("VALKYRIE_AI_EFFORT") or _ENV.get("VALKYRIE_AI_EFFORT") or "medium"
 LEGACY = MODEL.startswith("claude-haiku")        # Haiku 4.5: budget thinking, no output_config.effort, no display updates
 MAX_TURNS = 8
 BETAS = ["thinking-display-updates-2026-08-18", "server-side-fallback-2026-07-01"]

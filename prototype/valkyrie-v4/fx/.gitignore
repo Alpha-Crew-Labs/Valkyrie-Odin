@@ -1,0 +1,59 @@
+# prototype/valkyrie-v4/fx — what never goes into the public repo.
+# fx/allowlist.json lists what may be public; scripts/public_repo_guard.py enforces both (git add -f bypasses this file).
+# Slash patterns are relative to this folder.
+
+# data caches: deny by default, re-allow official public sources and the model's own records
+*/data_cache/*
+!*/data_cache/ecos/
+!*/data_cache/fred/
+!fx_forecast/data_cache/treasury/
+!fx_forecast/data_cache/bis/
+!fx_forecast/data_cache/backtest/
+!fx_forecast/data_cache/bop/
+*.tmp
+
+# inputs: only the two the models read
+*/inputs/*
+!fx_forecast/inputs/manual_inputs.json
+!fx_teamlead/inputs/news.json
+
+# generated, vendor, third-party or company material: never
+*/outputs/
+*/dist/
+*/template/
+*/fonts/
+*/research/
+*/data_cache/bbg/
+*/data_cache/yahoo/
+*/data_cache/smbs/
+*/data_cache/seibro/
+*/data_cache/freesis/
+*/data_cache/tradedata/
+# ECOS tables compiled by the Korea Exchange (KOSPI, foreign net buying): fetched at run time, never committed
+*/data_cache/ecos/802Y001*
+fx_teamlead/tests/
+*팀장님 자료*
+*블룸버그*
+*[Bb]loomberg*
+*bbg*
+*환율RAW*
+*.xlsx
+*.xls
+*.docx
+*.pdf
+*.html
+*.ttf
+*.bat
+*.zip
+make_share.py
+make_fx_raw_bbg.py
+register_weekly_task.ps1
+summary.json
+update_log.txt
+
+# keys: never (both projects look for key memos in their parent folder, which is this folder)
+*[Aa][Pp][Ii].txt
+*_key.cfg
+.streamlit/secrets.toml
+*/.streamlit/secrets.toml
+.pytest_cache/

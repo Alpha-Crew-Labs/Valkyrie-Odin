@@ -96,7 +96,7 @@ def fred(key, sid):
             return [(o["date"], float(o["value"])) for o in obs if o["value"] not in (".", "")], "FRED API"
         except Exception as exc:  # fall through to keyless CSV
             print(f"  FRED API failed for {sid} ({exc}); trying fredgraph.csv")
-    txt = http_get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={START}")
+    txt = http_get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={sid}&cosd={START}", timeout=20)   # keyless fallback: often slow from CI
     rows = []
     for line in txt.strip().splitlines()[1:]:
         d, v = line.split(",")[:2]

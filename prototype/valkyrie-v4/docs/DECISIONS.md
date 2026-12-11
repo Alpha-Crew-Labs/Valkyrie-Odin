@@ -72,10 +72,37 @@ Each VALKYRIE terminal signal is shown next to the owner's own model for the sam
   - It produces 7 scenes of narration for the browser's speech synthesis.
 - All wording is **templates over engine and owner-model numbers**. No LLM generates any number.
 
+## D-019 · 2026-12-10 · Migration-ready repository: FX code in the repo, public FX pages, newest-date public build
+- **User request (정희강):** the site should look the same on GitHub as it does locally, because only the GitHub link will go to the IT team for the move to a company server (`MIGRATION.md`). Decisions on 2026-12-10:
+  - Model (1) (fx_teamlead) code is published on the premise of the team lead's consent. Its screen is redrawn without the original design and without the company logo.
+  - Model (2) (fx_forecast) is published with its code, public data and report page.
+  - The public build boots at the newest date; the fixed REPLAY dates stay.
+  - ECOS/FRED keys are repository secrets. The file list was confirmed before any push.
+- **FX code in the repo:** `fx/fx_forecast` and `fx/fx_teamlead` are an allowlisted one-way copy of the owner's live projects (`fx/allowlist.json`, `fx/sync_from_owner.py`, `fx/SYNC_MANIFEST.json`).
+  - In: code, the ECOS tables compiled by the Bank of Korea (731Y003, 817Y002, 301Y013 and item lists), two FRED series (RIFSPPFAAD90NB, DGS2), US Treasury/BIS caches, fx_forecast's out-of-sample records, the last saved BoP nowcast, `manual_inputs.json`, `news.json`.
+  - Out: Bloomberg raw data and its collector, the team lead's material, the original screen template, fonts and logo, Yahoo/SMBS/SEIBro/FreeSIS/관세청 caches and the FX projects' copies of the ECOS table compiled by the Korea Exchange (802Y001: KOSPI, foreign net buying; redistribution needs the exchange's permission) — all fetched at run time, CI keeps them in the Actions cache only — key memos, share bundles, PC-only scripts.
+  - Not changed here (pre-existing, flagged to the owner): the main site's KOSPI/KOSDAQ daily closes in `data/00_RAW` (`kospi.csv`, `kosdaq.csv`, `naver/ohlcv_*.csv`) come from ECOS 802Y001 (NAVER quotes without a key) and are committed and extended by the persist step.
+  - `scripts/public_repo_guard.py` denies by default under `fx/`, with a fixed deny list (`FX_DENY`) that `allowlist.json` cannot widen and pathlib-style patterns (`*` stays inside one folder, as in the sync). It adds content rules (keys, DRM header, logo marker, local user paths, non-redistributable sources on the public report) and checks every commit of a PR or push (`--range`, merge commits included); a new branch or a force-push is checked from its merge base with `main`. The GitHub persist step runs it on the bot commit before pushing.
+  - `collect_fx.py` uses `FX_*_DIR` from `.env` when set (the owner's PC), otherwise the in-repo copies. The in-repo run gave the same JSON as the owner run on 2026-12-10, apart from the app label.
+  - A checkout stamps every cache with the checkout time, so `collect_fx.py` restores each cache's age from its `saved_at_utc` before an in-repo run.
+- **Public FX pages:**
+  - (1) `web/fx/teamlead.html`: VALKYRIE's own drawing of `fx_models.json` (`valkyrie/fx_page.py`), re-rendered by `collect_fx.py` and `snapshot.py`.
+  - (2) `web/fx/report.html`: fx_forecast's own HTML report, rebuilt only by in-repo runs (CI once a weekday after 16:00 KST, a company server once a day) and never copied from the owner's PC. The GitHub build sets `FX_PUBLIC_REPORT=1`: `pipeline.run(reference_panels=False)` drops the 서울외국환중개 swap/CRS/IRS panel and the Yahoo dollar-index panel (raw data whose redistribution is not allowed or not confirmed; neither feeds the model, so the numbers are the same), and `collect_fx.py`, `check.py` and the guard refuse a page that still names that broker. A company server leaves it unset and shows the full report internally. Checks on every build: guard content rules, key values, vendor / team lead / company names, local user paths; a failed check keeps the previous page.
+  - Research rail: on the web (1)/(2) open these pages. On a server `/fx/teamlead` and `/fx/report` serve the owner's outputs first, then in-repo outputs, then these pages.
+- **Newest-date public build:** `snapshot_dates()` = the five fixed REPLAY dates + the newest engine date. The web boots at the newest date; it was frozen at 2026-09-30. `check.py` verifies this.
+- **Refresh:**
+  - GitHub Actions: every full refresh persists the daily series when a data file changed (a new manifest time alone commits nothing), because scheduled runs come late or are dropped and the 17:07 run alone was not reliable. FX runs once a weekday after 16:00 KST (`collect_fx.py --repo --daily-after 16`; a manual run with the `fx` box ticked runs it at once) and persists `fx_models.json` and both pages; a model that failed is tried again on later runs that day, at most 3 tries (`tries` in the file). No run cancels a running one (`cancel-in-progress: false`): the KR-close run does FX and the persist, and a push, a `workflow_run` or a market-tile run arriving meanwhile waits.
+  - The runtime caches (Yahoo, SEIBro, FreeSIS, 관세청, 802Y001) live in the Actions cache of `main`. A pull-request run can restore `main`'s caches; fork pull-request runs from first-time contributors wait for maintainer approval (repository setting; "all outside collaborators" is stricter).
+  - Server: NAVER and the research samples 3x a day (07/13/19 KST). An always-on server has no restarts, so without this the KOSPI/KOSDAQ closes would stop. ECOS/FRED → model stays hourly; FX once a weekday after 16:00.
+- **Server reached by name:** when `/api` answers, the page switches the rail to server links (`http://<host>:<port>`), so a company server opened by its DNS name gets working app links.
+- **Launcher:** `run_all.py` (any OS) runs the pipeline, the server and the five apps. It exits with code 1 when the server dies, so a service manager restarts everything.
+  - Review fixes before merge: the v3 app on 8765 is served by a small built-in server that shows `prototype/valkyrie-v3/` only (a plain `http.server` in `prototype/` exposed `valkyrie-v4/.env`); the `.env` ECOS/FRED keys are passed to every child (the 8505 app reads the environment only); readiness checks knock on the bind address and skip proxies; `VALKYRIE_AI_MODEL` / `VALKYRIE_AI_EFFORT` are read from `.env` too; the FX models run with the launcher's Python unless it lacks the FX packages.
+- **Not changed:** ontology 17/24, every β, signal and plan rule.
+
 ## D-018 · 2026-12-10 · USD/KRW owner models (FX) enter as MACRO desk evidence, outside the chain
 - **User request (정희강):** attach the two FX projects, `fx_forecast` (direction probability and bands) and `fx_teamlead` (v11 fair value and momentum), through the "results only" route. No ontology change.
 - **What is read:** `pipeline/collect_fx.py` runs both projects read-only in a subprocess and writes `data/40_FX/fx_models.json`.
-  - The project folders come from `.env` (`FX_FORECAST_DIR`, `FX_TEAMLEAD_DIR`, `FX_PYTHON`).
+  - The project folders come from `.env` (`FX_FORECAST_DIR`, `FX_TEAMLEAD_DIR`, `FX_PYTHON`). Since D-019, empty values mean the in-repo copies under `fx/`.
   - The file holds the latest outputs plus a daily history from 2023-06 for REPLAY.
   - Sources are public only: ECOS, US Treasury, FRED, Yahoo, BIS, SEIBro, 관세청, FreeSIS. The file holds no keys, no local paths and no vendor raw data; paths are stripped and `check.py` verifies this.
   - **fx_forecast:** 1W/1M/3M probability that USD/KRW is higher, quantile bands, STFV fair value and top drivers.
@@ -96,13 +123,13 @@ Each VALKYRIE terminal signal is shown next to the owner's own model for the sam
 - **Refresh:**
   - `run.ps1` runs `collect_fx.py` as a soft step.
   - The local server re-runs it once per weekday after 16:00 KST.
-  - GitHub Pages uses the committed file as is, because the FX projects are not in this repository. Web numbers change only when an updated file is committed.
+  - ~~GitHub Pages uses the committed file as is, because the FX projects are not in this repository.~~ Superseded by D-019: GitHub Actions re-runs the in-repo copies once a weekday after 16:00 KST and persists the file.
 - **Where it shows:**
   - Header model count (4/4).
   - mac_fed and mac_bok node insight: 1M band chart, probabilities, v11 fair value, momentum, validation.
   - sig_macro inspector and the overview RESEARCH STACK.
   - Desk action plan.
-  - Research rail: the 8505 app, `/fx/teamlead` and `/fx/report`, on the local server only.
+  - Research rail: the 8505 app, `/fx/teamlead` and `/fx/report`, on the local server only (since D-019 the two pages are also static pages on the web).
   - Briefing macro scene.
   - AI context and prompt, with source tag `[FX 정희강]`.
 

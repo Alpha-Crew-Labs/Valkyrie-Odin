@@ -6,7 +6,9 @@
 
 It serves web/, computes states from data/10_MODEL, polls NAVER market data for /api/live (valkyrie/live.py; falls
 back to data/00_RAW/naver snapshots), cross-checks the owners' deep models (valkyrie/tools.py), searches asset news
-(valkyrie/news.py), builds the hourly briefing (valkyrie/briefing.py) and refreshes the EOD data every hour.
+(valkyrie/news.py), builds the hourly briefing (valkyrie/briefing.py) and refreshes the data while it runs:
+ECOS/FRED -> model every hour, NAVER and the research samples 3x a day (07/13/19 KST), the USD/KRW models once a
+weekday after 16:00 KST. An always-on server therefore needs no scheduler of its own (MIGRATION.md).
 """
 import argparse
 import json
@@ -31,17 +33,19 @@ from valkyrie import ontology as O
 from valkyrie import plan as PL
 from valkyrie import risk as RK
 from valkyrie import watch as WATCH
-from valkyrie.engine import PRESETS, SNAPSHOT_DATES, Engine
+from valkyrie.engine import PRESETS, Engine, snapshot_dates
 from valkyrie.live import Live
 from valkyrie.news import News
-from valkyrie.paths import ROOT, WEB, load_env
+from valkyrie.paths import FX_SRC, ROOT, WEB, load_env
 from valkyrie.similar import Similar
 from valkyrie.tools import Tools
 
 KST = timezone(timedelta(hours=9))
 REPORTS = ROOT / "macro" / "reports"     # 정희강's Weekly Updates (PDF/HTML), served read-only under /reports
-# D-018: the USD/KRW owner projects' own HTML outputs, newest file only, read-only (folders from .env; never on the web)
-FX_PAGES = {"teamlead": ("FX_TEAMLEAD_DIR", "환율 모니터링 대시보드_*.html"), "report": ("FX_FORECAST_DIR", "usdkrw_forecast_report_*.html")}
+# D-018/D-019: /fx/teamlead and /fx/report = the newest HTML output of the owner's live project (.env FX_*_DIR), then of the
+# in-repo copy (fx/<project>/outputs), then the public page in web/fx/ (teamlead = VALKYRIE's own page, report = last synced copy).
+FX_PAGES = {"teamlead": ("FX_TEAMLEAD_DIR", "fx_teamlead", "환율 모니터링 대시보드_*.html"),
+            "report": ("FX_FORECAST_DIR", "fx_forecast", "usdkrw_forecast_report_*.html")}
 ENGINE = Engine()
 SIM = Similar(ENGINE)
 LIVE = Live()
@@ -128,8 +132,11 @@ def briefing(force=False):
 # ---------------------------------------------------------------- hourly EOD refresh (collect -> model -> reload)
 def _run(script, timeout=900):
     t0 = time.time()
-    p = subprocess.run([sys.executable, str(ROOT / "pipeline" / script)], cwd=str(ROOT), capture_output=True,
-                       timeout=timeout, env={**__import__("os").environ, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"})
+    try:
+        p = subprocess.run([sys.executable, str(ROOT / "pipeline" / script)], cwd=str(ROOT), capture_output=True,
+                           timeout=timeout, env={**__import__("os").environ, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"})
+    except subprocess.TimeoutExpired:      # one slow step must not stop the rest of the refresh (model.py still runs)
+        return {"script": script, "rc": -1, "sec": round(time.time() - t0, 1), "tail": f"timeout after {timeout}s"}
     tail = (p.stdout.decode("utf-8", "replace").strip().splitlines() or [""])[-1][:160]
     return {"script": script, "rc": p.returncode, "sec": round(time.time() - t0, 1), "tail": tail}
 
@@ -141,13 +148,16 @@ def refresh_once():
     REFRESH["running"] = True
     log = []
     try:
-        log.append(_run("collect.py"))                                      # ECOS / FRED
         hour = datetime.now(KST).hour
-        if REFRESH["lastAt"] is None or hour in (7, 13, 19):                 # heavier real-sample collector 3x a day
+        heavy = REFRESH["lastAt"] is None or hour in (7, 13, 19)             # NAVER + research samples 3x a day
+        if heavy:                                                            # an always-on server has no restarts: KOSPI/KOSDAQ
+            log.append(_run("collect_naver.py"))                             # closes, flows, sectors (collect.py reads the closes)
+        log.append(_run("collect.py"))                                      # ECOS / FRED
+        if heavy:
             log.append(_run("collect_research.py"))
         now = datetime.now(KST)
         if now.weekday() < 5 and now.hour >= 16 and REFRESH.get("fxDay") != now.date().isoformat():
-            fx = _run("collect_fx.py")                                       # D-018: USD/KRW owner models once a day after the 15:30 close
+            fx = _run("collect_fx.py", timeout=1500)                         # D-018: USD/KRW owner models once a day after the 15:30 close
             log.append(fx)
             if fx["rc"] == 0:
                 REFRESH["fxDay"] = now.date().isoformat()                    # tools reload data/40_FX on its mtime
@@ -197,7 +207,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if u.path == "/api/meta":
                 return self._send(200, {"first": ENGINE.dates[0], "last": ENGINE.dates[-1], "rows": len(ENGINE.dates),
-                                        "snapshot_dates": SNAPSHOT_DATES, "presets": PRESETS,
+                                        "snapshot_dates": snapshot_dates(ENGINE.dates), "presets": PRESETS,
                                         "manifest": ENGINE.manifest, "model": ENGINE.model_meta,
                                         "ontology": O.ontology(), "questions": C.PRESET_QUESTIONS,
                                         "refresh": {k: v for k, v in REFRESH.items() if k != "log"}})
@@ -306,17 +316,23 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, f.read_bytes(), "application/pdf" if f.suffix.lower() == ".pdf" else "text/html; charset=utf-8")
 
     def _fx_page(self, name):
-        """/fx/teamlead -> newest '환율 모니터링 대시보드_YYYYMMDD.html', /fx/report -> newest fx_forecast report.
-        Only that file pattern inside the configured folder's outputs/ is ever served (D-018)."""
+        """/fx/teamlead -> newest '환율 모니터링 대시보드_YYYYMMDD.html', /fx/report -> newest fx_forecast report:
+        the owner's live folder (.env) first, then the in-repo copy, then web/fx/<name>.html (the public page).
+        Only that file pattern inside an outputs/ folder is ever served (D-018); /fx/<file>.html is web/fx/ itself."""
+        if name.endswith(".html"):
+            return self._static("/fx/" + name)
         if name not in FX_PAGES:
             return self._send(404, {"error": "unknown FX page"})
-        key, pattern = FX_PAGES[name]
+        key, sub, pattern = FX_PAGES[name]
         folder = load_env().get(key)
-        out = (Path(folder) / "outputs") if folder else None
-        files = sorted(out.glob(pattern)) if out and out.is_dir() else []
-        if not files:
-            return self._send(404, {"error": f"{key} not set or no {pattern} yet (see .env.example)"})
-        return self._send(200, files[-1].read_bytes(), "text/html; charset=utf-8")
+        for out in ([Path(folder) / "outputs"] if folder else []) + [FX_SRC / sub / "outputs"]:
+            files = sorted(out.glob(pattern)) if out.is_dir() else []
+            if files:
+                return self._send(200, files[-1].read_bytes(), "text/html; charset=utf-8")
+        page = WEB / "fx" / f"{name}.html"
+        if page.is_file():
+            return self._send(200, page.read_bytes(), "text/html; charset=utf-8")
+        return self._send(404, {"error": f"no {pattern} yet: python pipeline/snapshot.py (teamlead) / pipeline/collect_fx.py --repo (report)"})
 
     def _static(self, path):
         rel = "index.html" if path in ("/", "") else path.lstrip("/")

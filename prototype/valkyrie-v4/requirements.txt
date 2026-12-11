@@ -16,3 +16,5 @@ Jinja2>=3.1
 fredapi>=0.5
 # demo/ (video recording only)
 websockets>=13
+# USD/KRW owner models (fx/, 8505 app): adds scikit-learn, openpyxl, truststore, pytest
+-r fx/requirements.txt

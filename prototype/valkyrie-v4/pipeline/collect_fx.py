@@ -1,39 +1,63 @@
-"""40_FX: USD/KRW owner models (MACRO · 정희강) -> data/40_FX/fx_models.json   (docs/DECISIONS.md D-018)
+"""40_FX: USD/KRW owner models (MACRO · 정희강) -> data/40_FX/fx_models.json   (docs/DECISIONS.md D-018, D-019)
 
-Two FX projects live outside this repository. Their folders are set in .env (never committed):
-  FX_FORECAST_DIR  fx_forecast  서울 15:30 종가의 1일·1주·1개월·3개월 방향 확률과 분위수 범위 (표본외 보정), 단기 적정가(STFV)
-  FX_TEAMLEAD_DIR  fx_teamlead  v11 적정환율 (지수 가중 최소제곱 · 매주 재추정) · 괴리 · 모멘텀 1주/1개월 · 주간 점수판
-  FX_PYTHON        interpreter that runs them (default: Anaconda if present, else this Python)
+The two FX projects are in this repository under fx/ (a public, allowlisted copy of the owner's live projects, D-019):
+  fx/fx_forecast  서울 15:30 종가의 1일·1주·1개월·3개월 방향 확률과 분위수 범위 (표본외 보정), 단기 적정가(STFV)
+  fx/fx_teamlead  v11 적정환율 (지수 가중 최소제곱 · 매주 재추정) · 괴리 · 모멘텀 1주/1개월 · 주간 점수판
+.env (never committed) can point at the owner's live folders instead, which then win over the in-repo copies:
+  FX_FORECAST_DIR, FX_TEAMLEAD_DIR   owner folders (empty = in-repo fx/ copies)
+  FX_PYTHON                          interpreter that runs them (default: this Python; Anaconda only if this one lacks the FX packages)
+  FX_SKIP=1                          skip this step (teammates who do not need FX numbers)
+ECOS_API_KEY / FRED_API_KEY from .env are passed to the projects as environment variables, never printed or written:
+every message that reaches the console or the committed file is redacted first.
 
 Each project runs READ-ONLY in its own subprocess with its own data cache: the same calculation its dashboard makes,
-but no HTML/Excel is written. Only public model outputs are kept: levels, probabilities, bands, fair values, scores,
+and nothing is written into the project folder. Two public pages follow the numbers:
+  web/fx/teamlead.html  '(1)' page, re-rendered from the new file on every run (valkyrie/fx_page.py)
+  web/fx/report.html    '(2)' page, the project's own HTML report; rebuilt only when the in-repo copy ran (CI, a
+                        company server) and only after the public-repo checks (guard content rules, this machine's key
+                        values, vendor / team lead / company names, local paths; --no-report skips it). The owner's PC
+                        never writes it.
+FX_PUBLIC_REPORT=1 (the GitHub Pages workflow sets it) builds that page without the two reference panels whose raw
+data may not be redistributed (서울외국환중개 swap / CRS / IRS quotes, the Yahoo dollar-index line; neither feeds the
+model) and refuses a page that still names that broker. A company server leaves it unset and gets the full report.
+Only public model outputs are kept: levels, probabilities, bands, fair values, scores,
 validation statistics and a daily point-in-time history from 2023-06 (REPLAY dates). No keys, no local paths, no vendor
-raw data. A project that is missing or fails keeps its previous block (status "kept"). The committed file is what the
-public GitHub Pages build reads, so the web never shows an FX number the owner's model did not compute (D-007).
+raw data. A project that is missing or fails keeps its previous block (status "kept"); so does fx_forecast when one
+of its model inputs could not be fetched (a partial run would overwrite good numbers; --allow-partial accepts it).
+The committed file is what the public GitHub Pages build reads, so the web never shows an FX number the owner's model
+did not compute (D-007).
 
   python pipeline/collect_fx.py              # both projects; each refreshes its own stale caches
-  python pipeline/collect_fx.py --refresh    # force both projects to re-download
+  python pipeline/collect_fx.py --refresh    # force both projects to re-download (do this after a fresh clone)
   python pipeline/collect_fx.py --only teamlead
+  python pipeline/collect_fx.py --repo       # always the in-repo fx/ copies, even if .env points elsewhere
 """
 import argparse
+import importlib.util
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from valkyrie.paths import FX, load_env  # noqa: E402
+from valkyrie.paths import FX, FX_SRC, WEB, load_env  # noqa: E402
 
 KST = timezone(timedelta(hours=9))
+REPO = Path(__file__).resolve().parents[3]
 OUT = FX / "fx_models.json"
+REPORT = WEB / "fx" / "report.html"   # public '(2)' page
+REPORT_BANS = ("Bloomberg", "블룸버그", "팀장님", "한화자산운용")        # vendor, the team lead, the company
+PUBLIC_REPORT_BANS = ("smbs.biz", "서울외국환중개")                     # FX_PUBLIC_REPORT=1: no broker quotes
 HIST_FROM = "2023-06-01"              # same replay window as the bond history (tools._load_bond)
 MARK = "@@VALKYRIE_FX@@"
 ANACONDA = Path(r"C:\ProgramData\anaconda3\python.exe")
 TIMEOUT = 600
+DAILY_TRIES = 3          # --daily-after: a model that failed is tried again on later runs that day, at most this often
 
 # --------------------------------------------------------------------------- fx_forecast (방향 확률 · 범위)
 FORECAST_SCRIPT = r'''
@@ -94,6 +118,18 @@ res = {"model": "fx_forecast", "app": "원/달러 방향·범위 전망", "port"
        "errors": {str(k): redact(v)[:160] for k, v in (fc.errors or {}).items()},
        "history": {"cols": ["date", "spot", "p1w", "p1m", "p3m", "lo50_1m", "hi50_1m", "lo80_1m", "hi80_1m", "med_1m"],
                    "rows": rows, "basis": "표본외 백테스트 기록 (매월 그 시점까지 자료로 재보정 · PIT)"}}
+report = sys.argv[5] if len(sys.argv) > 5 else ""
+public = len(sys.argv) > 6 and sys.argv[6] == "public"
+if report:                                        # the project's own HTML report (pipeline.run adds its panels)
+    try:
+        from pathlib import Path
+        from fxnow import export as X, pipeline as PL
+        # public build: no 서울외국환중개 / Yahoo-DXY reference panels (an older copy without the option fails here,
+        # so the previous page stays rather than a page with those panels)
+        fcr = PL.run(ds=ds, reference_panels=False) if public else PL.run(ds=ds)
+        X.save_html_report(fcr, Path(report))
+    except Exception as e:                        # the report is optional: the numbers above stand
+        res["report_error"] = redact(f"{type(e).__name__}: {e}")[:160]
 print(mark + json.dumps(res, ensure_ascii=False), file=out)
 '''
 
@@ -131,7 +167,7 @@ mom = lambda h, sc, g, tl, cls, n: {"score": r(sc, 2), "grade": int(g), "grade_t
                                     "final": tl, "tone": cls, "pct": r(h.pct["A" if h.h == 5 else "C"], 0),
                                     "hit": r(h.hit["A" if h.h == 5 else "C"], 1), "hit_up": r(h.hit["up"], 1),
                                     "thr": [r(x, 3) for x in h.thr["A" if h.h == 5 else "C"]]}   # (strong, weak) |score| cut-offs
-res = {"model": "fx_teamlead", "app": "환율 모니터링 대시보드 v11",
+res = {"model": "fx_teamlead", "app": "채권리서치 원달러 Quant 모델 (1)",
        "asof": info["asof"], "spot": info["usdkrw"], "fair": info["fair"], "gap": info["gap"],
        "gap_pct": r(info["gap"] / info["fair"] * 100, 2) if info["fair"] else None,
        "half": info["half"], "r2": info["r2"], "est_date": fit.last["tau"].strftime("%Y-%m-%d"),
@@ -149,15 +185,122 @@ res = {"model": "fx_teamlead", "app": "환율 모니터링 대시보드 v11",
 print(mark + json.dumps(res, ensure_ascii=False), file=out)
 '''
 
-MODELS = {"forecast": ("FX_FORECAST_DIR", FORECAST_SCRIPT), "teamlead": ("FX_TEAMLEAD_DIR", TEAMLEAD_SCRIPT)}
-PATHLIKE = re.compile(r"[A-Za-z]:[\\/][^\s\"'<>|]*")
+MODELS = {"forecast": ("FX_FORECAST_DIR", FORECAST_SCRIPT, "fx_forecast"),
+          "teamlead": ("FX_TEAMLEAD_DIR", TEAMLEAD_SCRIPT, "fx_teamlead")}
+PATHLIKE = re.compile(r"(?<![A-Za-z])[A-Za-z]:[\\/][^\s\"'<>|]*|(?<![\w.])/(?:home|Users|root|tmp|mnt|opt|srv|var)/[^\s\"'<>|]*")
+KEYS = ("ECOS_API_KEY", "FRED_API_KEY")
+
+
+FX_MODULES = ("pandas", "numpy", "scipy", "sklearn", "pyarrow", "requests")    # fx/requirements.txt (model runs)
 
 
 def _python(env):
+    """FX_PYTHON wins. Otherwise this Python (a server's venv: run_all.py starts everything with it), unless it lacks
+    the FX packages and the owner's Anaconda is there (the owner's PC may start the server with another Python)."""
     p = env.get("FX_PYTHON")
     if p and Path(p).exists():
         return p
-    return str(ANACONDA) if ANACONDA.exists() else sys.executable
+    if ANACONDA.exists() and not all(importlib.util.find_spec(m) for m in FX_MODULES):
+        return str(ANACONDA)
+    return sys.executable
+
+
+def _fresh(block, after):
+    """--daily-after: this model already ran OK today at or after the hour ('YYYY-MM-DD HH' prefix of ran_at)."""
+    return bool(block) and block.get("status") == "ok" and str(block.get("ran_at", ""))[:13] >= after
+
+
+def _folder(name, env, repo_only=False):
+    """(folder, code_from): the owner's live project from .env wins; otherwise the in-repo copy under fx/."""
+    key, _, sub = MODELS[name]
+    own = env.get(key)
+    if own and not repo_only:
+        if Path(own).is_dir():
+            return Path(own), "owner"
+        print(f"[warn] {name}: {key} is set but is not a folder - using the in-repo copy fx/{sub}")
+    repo = FX_SRC / sub
+    return (repo, "repo") if repo.is_dir() else (None, None)
+
+
+def _age_caches(folder):
+    """fx_forecast ages its caches by file time (fxnow/sources/cache.py), and a checkout stamps every committed cache
+    with the checkout time, so a fresh clone would treat old data as new. Give each cache file its real age back from
+    the saved_at_utc of its .meta.json. fx_teamlead reads saved_at itself and needs nothing."""
+    n = 0
+    pairs = [(m, m.with_name(m.name[:-len(".meta.json")] + ".parquet"))
+             for m in (Path(folder) / "data_cache").glob("*/*.meta.json")]
+    live = Path(folder) / "data_cache" / "bop" / "live.json"   # BoP nowcast: carries its own saved_at_utc
+    for meta, data in pairs + [(live, live)]:
+        try:
+            saved = datetime.fromisoformat(json.loads(meta.read_text(encoding="utf-8"))["saved_at_utc"]).timestamp()
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if data.exists() and data.stat().st_mtime > saved + 60:
+            os.utime(data, (saved, saved))
+            n += 1
+    return n
+
+
+def _redact(text, env):
+    """Never let a key reach the console or the committed file: exact values, api_key=..., ECOS URL path keys."""
+    text = str(text)
+    for k in KEYS:
+        v = env.get(k)
+        if v and len(v) >= 8:
+            text = text.replace(v, "***")
+    text = re.sub(r"(?i)api[_-]?key=[^&\s\"']+", "key=***", text)
+    text = re.sub(r"(/api/[A-Za-z]+/)[0-9A-Za-z]{12,}(/)", r"\1***\2", text)
+    return PATHLIKE.sub("<local>", text)
+
+
+def _public_report(env):
+    """FX_PUBLIC_REPORT=1 (environment or .env): build the '(2)' page for the public site (see the module docstring)."""
+    return os.environ.get("FX_PUBLIC_REPORT", env.get("FX_PUBLIC_REPORT", "")).strip().lower() in ("1", "true", "yes")
+
+
+def report_problem(data, env, public):
+    """Why this fx_forecast report must not become web/fx/report.html (None = fine): the public-repo guard's path and
+    content rules, an exact scan for this machine's key values (never printed), vendor / team lead / company names,
+    local user paths, and in a public build the broker whose quotes may not be redistributed."""
+    spec = importlib.util.spec_from_file_location("public_repo_guard", REPO / "scripts" / "public_repo_guard.py")
+    G = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(G)
+    path = "prototype/valkyrie-v4/web/fx/report.html"
+    why = G.reason(path) or G.content_reason(path, data)[0]
+    text = data.decode("utf-8", "ignore")
+    keys = {v.strip() for k, v in list(env.items()) + list(os.environ.items())
+            if v and len(v.strip()) >= 12 and (k.endswith(("_KEY", "_TOKEN", "_SECRET")) or k in KEYS)}
+    if not why and any(k.encode() in data for k in keys):
+        why = "contains a key value from this machine"
+    bans = REPORT_BANS + (PUBLIC_REPORT_BANS if public else ())
+    if not why and any(b in text for b in bans):
+        why = "names a vendor, the team lead, the company or a non-redistributable source: " + ", ".join(b for b in bans if b in text)
+    if not why and G.USER_PATH.search(text):
+        why = "contains a local Windows user path"
+    return why
+
+
+def _publish_report(tmp, env, public=False):
+    """Copy the report the in-repo fx_forecast just wrote to web/fx/report.html after report_problem(). Returns None
+    when published (or unchanged), else why not; the previous page then stays."""
+    tmp = Path(tmp)
+    if not tmp.is_file() or tmp.stat().st_size == 0:
+        return "no report was written"
+    text = tmp.read_text(encoding="utf-8").replace("\r\n", "\n")
+    base = FX_SRC.parent                   # status notes can name a folder of this checkout (e.g. ../bop_nowcast)
+    for form in sorted({str(base), base.as_posix(), str(base).replace("\\", "\\\\")}, key=len, reverse=True):
+        text = text.replace(form, "valkyrie-v4")
+    data = text.encode("utf-8")
+    try:
+        why = report_problem(data, env, public)
+    except Exception as exc:  # noqa: BLE001 - no checks, no publishing
+        why = f"checks unavailable ({type(exc).__name__})"
+    if why:
+        return why
+    if not REPORT.exists() or REPORT.read_bytes() != data:
+        REPORT.parent.mkdir(parents=True, exist_ok=True)
+        REPORT.write_bytes(data)
+    return None
 
 
 def _clean(v):
@@ -171,16 +314,20 @@ def _clean(v):
     return v
 
 
-def run_model(name, folder, py, refresh):
+def run_model(name, folder, py, refresh, env, extra=()):
     script = MODELS[name][1]
     t0 = time.time()
-    p = subprocess.run([py, "-X", "utf8", "-c", script, str(folder), HIST_FROM, "1" if refresh else "0", MARK],
-                       cwd=str(folder), capture_output=True, timeout=TIMEOUT,
-                       env={**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"})
+    child = {**os.environ, "PYTHONIOENCODING": "utf-8", "PYTHONDONTWRITEBYTECODE": "1"}
+    child.update({k: env[k] for k in KEYS if env.get(k)})      # both projects read the environment variable first
+    try:
+        p = subprocess.run([py, "-X", "utf8", "-c", script, str(folder), HIST_FROM, "1" if refresh else "0", MARK,
+                            *extra], cwd=str(folder), capture_output=True, timeout=TIMEOUT, env=child)
+    except subprocess.TimeoutExpired:    # its message would carry the whole embedded script into the status note
+        raise RuntimeError(f"시간 초과 ({TIMEOUT}초)") from None
     line = next((x for x in p.stdout.decode("utf-8", "replace").splitlines() if x.startswith(MARK)), None)
     if p.returncode != 0 or not line:
         err = [x for x in p.stderr.decode("utf-8", "replace").strip().splitlines() if x.strip()]
-        raise RuntimeError((err[-1] if err else f"exit {p.returncode}")[:200])
+        raise RuntimeError(_redact((err[-1] if err else f"exit {p.returncode}"), env)[:200])
     return json.loads(line[len(MARK):]), round(time.time() - t0, 1)
 
 
@@ -188,49 +335,119 @@ def main():
     ap = argparse.ArgumentParser(description="USD/KRW owner models -> data/40_FX/fx_models.json")
     ap.add_argument("--refresh", action="store_true", help="force each FX project to re-download its data")
     ap.add_argument("--only", choices=sorted(MODELS), help="run one project only")
+    ap.add_argument("--repo", action="store_true", help="always use the in-repo fx/ copies (ignore FX_*_DIR in .env)")
+    ap.add_argument("--allow-partial", action="store_true",
+                    help="accept an fx_forecast run with missing inputs (default: keep the previous block)")
+    ap.add_argument("--daily-after", type=int, metavar="HOUR",
+                    help="scheduled jobs: weekdays at or after HOUR o'clock KST, until both models ran OK that day "
+                         f"(a failed model is tried again on later runs, at most {DAILY_TRIES} tries a day)")
+    ap.add_argument("--no-report", action="store_true",
+                    help="in-repo runs: do not rebuild the public report page web/fx/report.html")
     a = ap.parse_args()
     env = load_env()
-    py = _python(env)
+    if os.environ.get("FX_SKIP", env.get("FX_SKIP", "")).strip() in ("1", "true", "yes"):
+        print("[skip] FX_SKIP=1 - USD/KRW owner models not run, data/40_FX unchanged")
+        return _ran(0)
     old = {}
     if OUT.exists():
         try:
             old = json.loads(OUT.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             old = {}
-    now = datetime.now(KST).strftime("%Y-%m-%d %H:%M KST")
+    kst = datetime.now(KST)
+    today = kst.strftime("%Y-%m-%d")
+    tries = old.get("tries") if (old.get("tries") or {}).get("date") == today else {"date": today, "n": 0}
+    after = f"{today} {a.daily_after:02d}" if a.daily_after is not None else None   # a run before the hour does not count
+    if a.daily_after is not None:
+        if kst.weekday() >= 5 or kst.hour < a.daily_after:
+            print(f"[skip] --daily-after {a.daily_after}: weekend or before {a.daily_after}:00 KST")
+            return _ran(0)
+        done = all(_fresh(old.get(n), after) for n in MODELS)
+        if done or tries["n"] >= DAILY_TRIES:
+            print(f"[skip] --daily-after {a.daily_after}: " + (f"both models already ran after {a.daily_after}:00 today" if done else
+                  f"{tries['n']} tries today and a model still failed - next weekday"))
+            return _ran(0)
+    py = _python(env)
+    public = _public_report(env)
+    now = kst.strftime("%Y-%m-%d %H:%M KST")
     doc = {"version": 1, "owner": "정희강", "domain": "FX", "updated_at": old.get("updated_at"),
+           "tries": {"date": today, "n": tries["n"] + 1} if a.daily_after is not None else old.get("tries"),
            "note": "원/달러 담당 모델 산출물 (공개 자료 기반). 숫자는 모두 담당자 모델이 계산했고 VALKYRIE는 읽기만 한다 (D-018)."}
     ran, failed = 0, 0
-    for name, (key, _) in MODELS.items():
+    for name, (key, _, sub) in MODELS.items():
         prev = old.get(name)
         if a.only and name != a.only:
             doc[name] = prev
             continue
-        folder = env.get(key)
-        if not folder or not Path(folder).is_dir():
-            doc[name] = prev and {**prev, "status": "kept", "status_note": f"{key} 미설정 → 직전 파일 유지"}
-            print(f"[skip] {name}: {key} not set or missing — keeping the previous block" + ("" if prev else " (none yet)"))
+        if after and _fresh(prev, after):          # a retry runs only the model that failed
+            doc[name] = prev
+            print(f"[skip] {name}: already ran OK after {a.daily_after}:00 today ({prev.get('ran_at')})")
             continue
+        folder, origin = _folder(name, env, a.repo)
+        if not folder:
+            doc[name] = prev and {**prev, "status": "kept", "status_note": f"fx/{sub} 없음 · {key} 미설정 → 직전 파일 유지"}
+            print(f"[skip] {name}: no fx/{sub} and {key} not set — keeping the previous block" + ("" if prev else " (none yet)"))
+            continue
+        tmp = None
+        if name == "forecast" and origin == "repo":
+            fixed = _age_caches(folder)
+            if fixed:
+                print(f"[info] forecast: {fixed} cache files given their saved_at time back (checkout time would look fresh)")
+            if not a.no_report:
+                fd, tmp = tempfile.mkstemp(prefix="valkyrie_fx_report_", suffix=".html")
+                os.close(fd)
         try:
-            data, sec = run_model(name, folder, py, a.refresh)
+            data, sec = run_model(name, folder, py, a.refresh, env,
+                                  ((tmp, "public" if public else "full") if tmp else ()))
+            errs = {k: v for k, v in (data.get("errors") or {}).items() if v}
+            if errs and not a.allow_partial:
+                raise RuntimeError("입력 일부 수집 실패 (" + ", ".join(sorted(errs)) + ") — 부분 결과로 덮어쓰지 않음")
+            rep_err = data.pop("report_error", None)
+            if tmp:
+                why = rep_err or _publish_report(tmp, env, public)
+                kind = "public report (no broker / DXY reference panels)" if public else "report"
+                print(f"[ok]   forecast: {kind} -> web/fx/report.html" if not why
+                      else f"[warn] forecast: report page not updated (previous page kept): {_redact(why, env)[:160]}")
         except Exception as exc:  # noqa: BLE001
             failed += 1
-            msg = _clean(f"{type(exc).__name__}: {exc}")[:200]
+            msg = _redact(f"{type(exc).__name__}: {exc}", env)[:200]
             doc[name] = prev and {**prev, "status": "kept", "status_note": f"실행 실패 → 직전 파일 유지 · {msg}"}
             print(f"[fail] {name}: {msg}")
             continue
+        finally:
+            if tmp:
+                Path(tmp).unlink(missing_ok=True)
         ran += 1
-        doc[name] = _clean({**data, "status": "ok", "ran_at": now, "sec": sec})
-        print(f"[ok]   {name}: asof {data['asof']} · {len(data['history']['rows'])} history rows · {sec}s")
+        doc[name] = _clean({**data, "status": "ok", "ran_at": now, "sec": sec, "code_from": origin})
+        print(f"[ok]   {name}: asof {data['asof']} · {len(data['history']['rows'])} history rows · {sec}s · code {origin}")
     if ran:
         doc["updated_at"] = now
+    if not ran and not failed:
+        print("no FX model ran - data/40_FX unchanged")
+        return _ran(0)
     if not any(doc.get(n) for n in MODELS):
-        print("no FX data yet — set FX_FORECAST_DIR / FX_TEAMLEAD_DIR in .env (see .env.example)")
-        return 0
+        print("no FX data yet - check fx/ (or FX_FORECAST_DIR / FX_TEAMLEAD_DIR in .env, see .env.example)")
+        return _ran(0)
     FX.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(doc, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"wrote {OUT.relative_to(FX.parent.parent)} ({OUT.stat().st_size / 1024:.0f} KB)")
-    return 1 if failed else 0
+    try:                                   # '(1)' page follows the file (snapshot.py renders it too; same output)
+        from valkyrie import fx_page as FXP
+        page = FXP.write()
+        print(f"FX page: {page.relative_to(FX.parent.parent).as_posix()}" if page else "FX page: skipped")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[warn] FX page not rebuilt: {_redact(f'{type(exc).__name__}: {exc}', env)[:160]}")
+    return _ran(ran + failed, 1 if failed else 0)    # the file changed either way (a failed model's block says 'kept')
+
+
+def _ran(n, rc=0):
+    """GitHub Actions: expose whether the FX file was written (steps.<id>.outputs.ran) so the workflow persists it,
+    also after a failure: the kept blocks and the day's try count must survive to the next run."""
+    out = os.environ.get("GITHUB_OUTPUT")
+    if out:
+        with open(out, "a", encoding="utf-8") as f:
+            f.write("ran=" + ("true" if n else "false") + "\n")
+    return rc
 
 
 if __name__ == "__main__":

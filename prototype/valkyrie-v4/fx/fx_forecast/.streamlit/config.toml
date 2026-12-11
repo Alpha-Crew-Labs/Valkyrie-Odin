@@ -1,0 +1,10 @@
+[theme]
+base = "dark"
+primaryColor = "#06b6d4"
+backgroundColor = "#020408"
+secondaryBackgroundColor = "#0f172a"
+textColor = "#e2e8f0"
+
+[server]
+headless = true
+folderWatchBlacklist = ["**/fxnow"]   # fxnow 재로딩은 앱의 핫리로드 가드만 담당 (Streamlit 이 세션마다 모듈을 지우면 다른 탭 import 와 충돌 → KeyError)

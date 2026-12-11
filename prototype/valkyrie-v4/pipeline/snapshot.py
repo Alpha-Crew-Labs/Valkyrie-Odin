@@ -1,11 +1,15 @@
-"""20_SNAPSHOT: freeze the demo.
+"""20_SNAPSHOT: the public build (REPLAY history + the latest EOD).
+
+Snapshot dates = the fixed REPLAY history (engine.SNAPSHOT_DATES, ending at the 2026-09-30 demo) + the newest engine
+date (engine.snapshot_dates, D-019). The page boots from the newest date.
 
 Outputs
-  data/20_SNAPSHOT/snapshot_<date>.json   5 dates x preset scenarios (nodes, 22 relations, 3 decisions)
+  data/20_SNAPSHOT/snapshot_<date>.json   each snapshot date x preset scenarios (nodes, relations, 3 decisions)
   data/20_SNAPSHOT/decision_log.json      REAL 1 + SIMULATED ~30
   data/20_SNAPSHOT/decision_log.csv       9-column mock CSV (design doc)
   data/20_SNAPSHOT/odin_feed.json         ODIN research feed mock (5 snapshots, 7 fields)
   web/data/bundle.js                      offline bundle: the whole demo without the server (file://)
+  web/fx/teamlead.html                    '채권리서치 원달러 Quant 모델 (1)' page from data/40_FX (valkyrie/fx_page.py)
 """
 import json
 import os
@@ -17,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from valkyrie import decisions as D  # noqa: E402
 from valkyrie import ontology as O  # noqa: E402
 from valkyrie.command import PRESET_QUESTIONS, answer  # noqa: E402
-from valkyrie.engine import PRESETS, SNAPSHOT_DATES, Engine  # noqa: E402
+from valkyrie.engine import PRESETS, Engine, snapshot_dates  # noqa: E402
 from valkyrie.paths import SNAPSHOT, WEB  # noqa: E402
 from valkyrie.similar import Similar  # noqa: E402
 from valkyrie.live import Live  # noqa: E402
@@ -27,6 +31,7 @@ from valkyrie import briefing as BR  # noqa: E402
 from valkyrie import plan as PL  # noqa: E402
 from valkyrie import watch as WATCH  # noqa: E402
 from valkyrie import risk as RK  # noqa: E402
+from valkyrie import fx_page as FXP  # noqa: E402
 
 SERIES_KEYS = ["ktb3", "ktb10", "aa3", "bok", "ust10", "fed", "kosdaq", "kospi", "credit_bp", "curve_bp",
                "kr_cpi", "us_cpi", "taylor", "taylor_gap", "gdp_now", "ipo_demand", "loss_share", "kr_cpi_fcst",
@@ -44,6 +49,7 @@ def slim(st):
 def main():
     SNAPSHOT.mkdir(parents=True, exist_ok=True)
     e = Engine()
+    dates = snapshot_dates(e.dates)
     sim = Similar(e)
     tools = Tools()
     tools.refresh_equity()
@@ -58,12 +64,12 @@ def main():
     (SNAPSHOT / "decision_log.csv").write_text(D.to_csv(with_perf), encoding="utf-8-sig", newline="")
     print(f"decision log: {len(logs)} entries ({sum(l['source'] == 'SIMULATED' for l in logs)} SIMULATED)")
 
-    bundle = {"meta": meta(e), "ontology": O.ontology(), "presets": {k: v for k, v in PRESETS.items()},
+    bundle = {"meta": meta(e, dates), "ontology": O.ontology(), "presets": {k: v for k, v in PRESETS.items()},
               "questions": PRESET_QUESTIONS, "snapshots": {}, "similar": {}, "commands": {}, "decisions": {},
               "series": e.series(SERIES_KEYS)}
     feed = []
     live_sets = {k: (v or {}).get("data") for k, v in live_payload.items()}
-    for d in SNAPSHOT_DATES:
+    for d in dates:
         anc = tools.anchors(e.resolve(d))
         states = {k: e.state(d, p["shock"], anc) for k, p in PRESETS.items()}
         rd = states["base"]["date"]
@@ -89,7 +95,7 @@ def main():
         print(f"snapshot {d} -> {rd}: {b['briefing']['text']}")
     bundle["decisions"]["latest"] = with_perf
     bundle["live"] = live_payload   # last NAVER files on disk (offline market strip)
-    last = bundle["snapshots"][SNAPSHOT_DATES[-1]]["base"]
+    last = bundle["snapshots"][dates[-1]]["base"]
     bundle["briefing"] = BR.build(last, last["plan"], {k: (v or {}).get("data") for k, v in live_payload.items()})
     bundle["feed"] = feed
     (SNAPSHOT / "odin_feed.json").write_text(json.dumps(feed, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -99,7 +105,7 @@ def main():
     out_dir = WEB / "data"
     out_dir.mkdir(parents=True, exist_ok=True)
     lazy = {}
-    for d in SNAPSHOT_DATES[:-1]:
+    for d in dates[:-1]:
         lazy[d] = {"snapshots": bundle["snapshots"].pop(d), "similar": bundle["similar"].pop(d),
                    "commands": bundle["commands"].pop(d), "decisions": bundle["decisions"].pop(d)}
     bundle["lazy"] = sorted(lazy)
@@ -114,12 +120,17 @@ def main():
     out.write_text("window.VK_BUNDLE=" + json.dumps(bundle, ensure_ascii=False, separators=(",", ":")) + ";\n",
                    encoding="utf-8")
     lazy_kb = sum((out_dir / f"snap_{d}.js").stat().st_size for d in lazy) / 1024
-    print(f"bundle: {out.stat().st_size / 1024:.0f} KB (+ {len(lazy)} lazy snapshot files, {lazy_kb:.0f} KB)")
+    print(f"bundle: {out.stat().st_size / 1024:.0f} KB (+ {len(lazy)} lazy snapshot files, {lazy_kb:.0f} KB) · boots at {dates[-1]}")
+    try:                    # the '(1)' page is optional: a bad FX file must not fail the bundle step (as in collect_fx.py)
+        page = FXP.write()
+        print(f"FX page: {page.relative_to(WEB.parent).as_posix() if page else 'skipped (no data/40_FX/fx_models.json)'}")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[warn] FX page not rebuilt (previous page kept): {type(exc).__name__}: {str(exc)[:160]}")
 
 
-def meta(e):
+def meta(e, dates):
     kst = timezone(timedelta(hours=9))
-    return {"first": e.dates[0], "last": e.dates[-1], "rows": len(e.dates), "snapshot_dates": SNAPSHOT_DATES,
+    return {"first": e.dates[0], "last": e.dates[-1], "rows": len(e.dates), "snapshot_dates": dates,
             "manifest": e.manifest, "model": e.model_meta,
             # where/when this bundle was frozen: shown in the web build's Mode tooltip
             "built_at": datetime.now(kst).strftime("%Y-%m-%d %H:%M KST"),
