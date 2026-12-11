@@ -56,6 +56,11 @@ PUBLIC_REPORT_BANS = ("smbs.biz", "서울외국환중개")                     #
 # FX_PUBLIC_REPORT=1: the 데이터 상태 table keeps date and state but no value for Yahoo rows and the ECOS table the
 # Korea Exchange compiles (802Y001); a row (pandas to_html: 계열, 출처, 최근, 최근값, 상태) whose value has a digit fails
 PUBLIC_STATUS_VALUE = re.compile(r"<td>(?:Yahoo |ECOS 802Y001)[^<]*</td>\s*<td>[^<]*</td>\s*<td>[^<]*\d[^<]*</td>")
+# pipeline/check.py's rule for the public FX pages, same expression (keep the two in step): a page this let through but
+# check.py rejected would make CI deploy the committed bundle, i.e. drop the whole day's v4 rebuild, not just this page
+PAGE_RULE = re.compile(r"[A-Za-z]:[\\/]+Users[\\/]|api[_-]?key=(?!\*)[^&\s\"'<>]{8,}|/api/[A-Za-z]+/[0-9A-Za-z]{16,}/"
+                       r"|sk-ant-|Bloomberg|블룸버그|팀장님|한화자산운용", re.I)
+PAGE_RULE_PUBLIC = re.compile(r"smbs\.biz|서울외국환중개", re.I)
 HIST_FROM = "2023-06-01"              # same replay window as the bond history (tools._load_bond)
 MARK = "@@VALKYRIE_FX@@"
 ANACONDA = Path(r"C:\ProgramData\anaconda3\python.exe")
@@ -287,6 +292,8 @@ def report_problem(data, env, public):
         why = "contains a local Windows user path"
     if not why and public and PUBLIC_STATUS_VALUE.search(text):
         why = "prints a raw Yahoo or 802Y001 value in the data-status table"
+    if not why and (PAGE_RULE.search(text) or (public and PAGE_RULE_PUBLIC.search(text))):
+        why = "fails the public-page rule of pipeline/check.py (local path, key value, vendor or company name)"
     return why
 
 
@@ -423,6 +430,9 @@ def main():
             msg = _redact(f"{type(exc).__name__}: {exc}", env)[:200]
             doc[name] = prev and {**prev, "status": "kept", "status_note": f"실행 실패 → 직전 파일 유지 · {msg}"}
             print(f"[fail] {name}: {msg}")
+            if not env.get("ECOS_API_KEY") and "ECOS" not in msg:
+                print(f"       {name}: no ECOS_API_KEY in .env or the environment, so the ECOS series it needs "
+                      "(KOSPI, USD/KRW, ...) were not downloaded")
             continue
         finally:
             if tmp:

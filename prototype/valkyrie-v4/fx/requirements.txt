@@ -8,7 +8,7 @@ pyarrow>=17          # fxnow parquet caches
 requests>=2.32
 truststore>=0.9 ; python_version >= "3.10"   # company networks that inspect TLS (uses the OS certificate store)
 # 8505 dashboard, HTML report and Excel export
-streamlit>=1.40
+streamlit>=1.50      # app_fx.py: st.button / st.dataframe(width="stretch") (1.48+)
 plotly>=5.24
 openpyxl>=3.1
 # tests: python -m pytest fx/fx_forecast/tests -q

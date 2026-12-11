@@ -34,6 +34,7 @@ IT 개발팀이 이 저장소만으로 VALKYRIE v4를 회사 서버에 설치하
 |---|---|
 | OS | Windows Server 또는 Linux. 같은 명령으로 동작합니다 |
 | Python | 3.11 이상, 3.12 권장 |
+| 시간대 | 한국 표준시. 수집과 갱신 시각을 서버 시간으로 셉니다. Linux에서 `TZ`가 비어 있으면 `run_all.py`가 `Asia/Seoul`로 맞춥니다. Windows는 서버 시간대를 서울로 두세요 |
 | 메모리 | 2GB 이상. 실측 상주 메모리는 서버와 앱 5개를 합쳐 약 400MB |
 | 디스크 | 저장소 약 40MB, 가상환경 약 1GB, 로그 |
 | 네트워크 | 외부 HTTPS(443) 아웃바운드. `www.smbs.biz` 하나만 HTTP(80) (8장 목록) |
@@ -111,6 +112,7 @@ VALKYRIE  http://127.0.0.1:4134/   (other PCs: http://<this server's name or IP>
 - FRED 키는 미국 세인트루이스 연준 FRED 누리집에서 신청합니다 (무료).
 - Anthropic 키는 회사 Anthropic Console 조직에서 발급합니다 (유료). 질문 1건에 약 0.1~0.2달러입니다 (Opus 5.5 목록가 기준 추정). `VALKYRIE_AI_MODEL=claude-sonnet-5-5`로 바꾸면 약 절반입니다.
 - 키가 하나도 없어도 화면은 뜹니다. 저장소에 있는 마지막 데이터로 계산합니다.
+- 키는 `.env` 대신 서버 환경변수(systemd `Environment=`, 사내 비밀 관리 도구)로 넣어도 됩니다. 같은 이름이 둘 다 있으면 환경변수가 우선하고, `.env`의 빈 줄(`ECOS_API_KEY=`)은 키가 없는 것으로 봅니다.
 
 ## 6. 상시 운영
 
@@ -133,6 +135,7 @@ ExecStart=/opt/Valkyrie-Odin/prototype/valkyrie-v4/.venv/bin/python run_all.py -
 Restart=always
 RestartSec=30
 Environment=PYTHONIOENCODING=utf-8
+Environment=TZ=Asia/Seoul
 # 프록시가 필요하면:
 # Environment=HTTPS_PROXY=http://<프록시 주소>:<포트>
 
@@ -180,6 +183,7 @@ Register-ScheduledTask -TaskName "VALKYRIE" -Action $act -Trigger $trg -Settings
 
 - 갱신 상태: `http://<서버>:4134/api/refresh` (마지막 실행 시각과 단계별 결과)
 - 서버를 재시작하면 `run_all.py`가 전체 수집과 검사를 한 번 더 돌립니다. 정기 재시작은 필요 없습니다.
+- 채권 위기 진단(8511)의 계산 결과는 자동 갱신 대상이 아닙니다. 앱 왼쪽의 '최신 데이터로 새로고침'(ECOS 키 필요, 1~3분)으로 갱신합니다. ECOS 자료를 받지 못하면 기존 파일을 그대로 둡니다.
 
 ### 로그와 백업
 
@@ -260,7 +264,7 @@ sudo systemctl start valkyrie
 | 계산 검사 | `.venv/bin/python pipeline/check.py` (Windows는 `.venv\Scripts\python.exe`) | 마지막 줄 `ALL PASS` |
 | 화면 | 사용자 PC 브라우저 | 위쪽 `LOCAL SERVER · …`, 왼쪽 레일 앱 LIVE |
 | 원/달러 화면 | `http://<서버>:4134/fx/teamlead`, `http://<서버>:4134/fx/report` | 페이지가 열림 |
-| 갱신 | `http://<서버>:4134/api/refresh` | `lastOk: true`. 시작 후 첫 1시간은 `null`이 정상입니다. 바로 보려면 `curl -X POST http://127.0.0.1:4134/api/refresh`로 한 번 돌리고 몇 분 뒤 다시 조회 |
+| 갱신 | `http://<서버>:4134/api/refresh` | `lastOk: true`. 시작 후 첫 1시간은 `null`이 정상입니다. 바로 보려면 `curl -X POST http://127.0.0.1:4134/api/refresh`(Windows PowerShell은 `curl.exe -X POST …`)로 한 번 돌리고 몇 분 뒤 다시 조회 |
 
 ## 13. 문제 해결
 
@@ -272,6 +276,7 @@ sudo systemctl start valkyrie
 | AI가 키워드 답만 함 | `ANTHROPIC_API_KEY`, `api.anthropic.com` 허용 |
 | 원/달러 값이 그대로 | 평일 16시 이후인지, ECOS 키, `/api/refresh`의 `collect_fx.py` 결과 |
 | Weekly 보고서가 OFFLINE | 정상입니다. 8501 앱에서 보고서를 만들면 생깁니다 (Chrome 또는 Edge 필요) |
+| 업종·CB·IPO 리포트 표본이 그대로 | 2026-12 기준 외부 출처 3곳이 응답하지 않습니다 (네이버 업종 목록, CB Zero Finder, IPO 리포트 메타). 수집 단계는 실패로 표시되고 마지막 파일을 씁니다 (업종 2026-10-01, CB 2026-09-30, IPO 메타 2026-09-22 기준). 공개 사이트도 같습니다 |
 
 ## 14. 저장소에 없는 것
 

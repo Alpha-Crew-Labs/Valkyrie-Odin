@@ -117,9 +117,11 @@ def add_user(e, payload):
     return entry
 
 
-def all_logs(e, as_of=None):
+def all_logs(e, as_of=None, user=True):
+    """The published log (REAL + SIMULATED) plus, unless user=False, the decisions recorded on this server
+    (data/state/decisions.json). The static bundle passes user=False: recorded decisions stay on the server."""
     base = json.loads(LOG_FILE.read_text(encoding="utf-8")) if LOG_FILE.exists() else [REAL_ENTRY]
-    rows = base + load_user()
+    rows = base + (load_user() if user else [])
     if as_of:
         rows = [r for r in rows if r["date"] <= as_of]
     rows = [with_performance(e, r, as_of) for r in rows]

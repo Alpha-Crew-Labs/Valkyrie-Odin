@@ -14,6 +14,7 @@ VALKYRIE never writes into those apps' folders; the apps are not modified.
 """
 import csv
 import json
+import math
 import os
 import subprocess
 import sys
@@ -62,6 +63,15 @@ def _f(v):
         return None if v in (None, "") else float(v)
     except ValueError:
         return None
+
+
+def _ok(v):
+    """A finite number. An 8511 plan written from bad data can carry None or NaN."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+
+
+def _fmt(v, spec):
+    return format(v, spec) if _ok(v) else "—"
 
 
 def _shift(d, months, day):
@@ -275,10 +285,12 @@ class Tools:
                       "rate_verdict": BOND_VERDICT.get(rate_state, rate_state)}
             basis = "일별 이력 (korea_bond_action_history.csv · 판정 열 그대로 · Kim filter 전체표본 재추정 → PIT 아님)"
         # duration vs BM is RISK SIZING (volatility target), not a rate view (D-013); verdicts() writes how it was reflected
-        tdir = "SHORT" if change <= -0.5 else "LONG" if change >= 0.5 else "NEUTRAL"
+        # (a plan file with None/NaN shows "—" and no direction here; it must never turn /api/state into a 500)
+        tdir = "NEUTRAL" if not _ok(change) else "SHORT" if change <= -0.5 else "LONG" if change >= 0.5 else "NEUTRAL"
         match, text = "AGREE", ""
-        head = f"위기점수 {score:.2f} · 권장 듀레이션 {target:.2f}년 (BM {bm:.2f}, {change:+.2f}년)" + (f" · {curve}" if curve else "")
-        if credit.get("stress") is not None:
+        head = (f"위기점수 {_fmt(score, '.2f')} · 권장 듀레이션 {_fmt(target, '.2f')}년 "
+                f"(BM {_fmt(bm, '.2f')}, {_fmt(change, '+.2f')}년)" + (f" · {curve}" if curve else ""))
+        if _ok(credit.get("stress")):
             head += f" · 신용 {credit.get('verdict') or '—'} {credit['stress']:.2f}" + (f" (주도: {driver})" if driver and driver != "없음" else "")
         return {**base, "verdict": verdict, "score": score, "threshold": 0.40, "state": state, "date": when, "dir": tdir,
                 "driver": driver, "credit": credit, "headline": head,
@@ -399,7 +411,7 @@ class Tools:
         out = {}
         r = self._rates(d, dummy)
         p = r.get("plan") or {}
-        if p.get("target") is not None:
+        if all(_ok(p.get(k)) for k in ("target", "benchmark", "change")):
             ch = p["change"]
             held = BK.duration(book)
             out["rates"] = {"dir": "SHORT" if ch <= -0.5 else "LONG" if ch >= 0.5 else "NEUTRAL", "target": p["target"], "bm": p["benchmark"],

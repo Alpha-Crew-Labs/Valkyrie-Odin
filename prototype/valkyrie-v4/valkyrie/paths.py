@@ -19,6 +19,9 @@ ENV_FILES = [ROOT / ".env", RAVENS / "채권" / ".env", RAVENS / "매크로" / "
 
 
 def load_env():
+    """KEY=value lines of the .env files (the first file that sets a key wins), then the environment. A non-empty
+    environment variable wins over a .env line (GitHub Actions secrets, systemd Environment=, a secret manager), and
+    an empty line (KEY=, as .env.example leaves them) counts as not set, so it never hides a key given elsewhere."""
     env = {}
     for f in ENV_FILES:
         if not f.exists():
@@ -28,10 +31,11 @@ def load_env():
             if not line or line.startswith("#") or "=" not in line:
                 continue
             k, v = line.split("=", 1)
-            env.setdefault(k.strip(), v.strip().strip("'\""))
-    # GitHub Actions passes repository secrets as environment variables (no .env file is written).
+            v = v.strip().strip("'\"")
+            if v:
+                env.setdefault(k.strip(), v)
     for k in ("ECOS_API_KEY", "FRED_API_KEY", "ANTHROPIC_API_KEY", "FX_FORECAST_DIR", "FX_TEAMLEAD_DIR", "FX_PYTHON", "FX_SKIP",
-              "VALKYRIE_HOST", "VALKYRIE_PORT"):
-        if os.environ.get(k):
-            env.setdefault(k, os.environ[k])
+              "VALKYRIE_HOST", "VALKYRIE_PORT", "VALKYRIE_AI_MODEL", "VALKYRIE_AI_EFFORT"):
+        if os.environ.get(k, "").strip():
+            env[k] = os.environ[k].strip()
     return env
