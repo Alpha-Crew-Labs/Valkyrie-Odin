@@ -1,6 +1,7 @@
 """[1단계] 한국 채권시장 데이터 수집기 (스펙: 채권/KIM_FILTER_BOND_RISK_SYSTEM_REBUILD_v3.md §1)
 
-ECOS API(우선) -> pykrx(폴백) -> FDR(폴백) -> Nelson-Siegel 합성데이터(최종 폴백)
+ECOS API(우선) -> pykrx(국고채 4종 폴백). 실데이터가 없으면 data/30_BOND 의 기존 파일을 그대로 두고 종료 코드 2.
+Nelson-Siegel 합성 데이터는 --synthetic 을 줄 때만 쓴다 (계산 시험용. 액션 플랜과 VALKYRIE 금리 앵커가 이 파일을 읽는다).
 Output: data/30_BOND/korea_bond_yields.csv, korea_bond_factors.csv, korea_bond_spreads.csv
 """
 from __future__ import annotations
@@ -134,24 +135,6 @@ def collect_via_pykrx() -> pd.DataFrame | None:
     return pd.DataFrame(out) if out else None
 
 
-def collect_via_fdr() -> pd.DataFrame | None:
-    """FinanceDataReader 채권 ETF 가격 근사 (실제 yield 아님)."""
-    try:
-        import FinanceDataReader as fdr
-    except ImportError:
-        print("  FinanceDataReader 미설치 - 건너뜀")
-        return None
-    print("\n[FDR] 채권 ETF 가격 근사 - 주의: 실제 금리가 아니라 ETF 가격입니다")
-    try:
-        return pd.DataFrame({
-            "Y3Y_ETF": fdr.DataReader("114260", START_DATE, END_DATE)["Close"],
-            "Y10Y_ETF": fdr.DataReader("148070", START_DATE, END_DATE)["Close"],
-        })
-    except Exception as exc:
-        print(f"  FDR 실패: {exc}")
-        return None
-
-
 def collect_synthetic() -> tuple[pd.DataFrame, pd.DataFrame]:
     """Nelson-Siegel 3-factor 합성 데이터 (검증용)."""
     print("\n[합성] Nelson-Siegel 합성 데이터 생성 (seed=42) - 실데이터가 아닙니다")
@@ -217,25 +200,25 @@ def compute_spreads(yields: pd.DataFrame, factors: pd.DataFrame) -> pd.DataFrame
     return spreads
 
 
-def main():
+def main(synthetic: bool = False):
     print("=" * 64)
     print(" 한국 채권시장 데이터 수집 (collect_korea_bonds)")
     print("=" * 64)
     if not ECOS_API_KEY:
         print("ECOS_API_KEY 미설정 - 대시보드/.env 또는 채권/.env에 ECOS_API_KEY=... 를 넣으세요.")
-        print("pykrx -> FDR -> 합성데이터 순으로 폴백합니다.")
 
     source = "ECOS"
     yields_df = collect_via_ecos(ECOS_BOND_CODES, "Yield Curve 9종")
     if yields_df is None or yields_df.shape[1] < 5:
         source = "pykrx"
         yields_df = collect_via_pykrx()
-        if yields_df is None:
-            source = "FDR"
-            yields_df = collect_via_fdr()
     factors_df = collect_via_ecos(ECOS_FACTOR_CODES, "신용/거시 팩터 5종")
 
     if yields_df is None or factors_df is None:
+        if not synthetic:   # never write made-up numbers over the real files (the plan and VALKYRIE read them)
+            print("\n실데이터를 받지 못했습니다 (ECOS_API_KEY · 네트워크 확인). data/30_BOND 의 기존 파일을 그대로 둡니다.")
+            print("합성 데이터로 계산만 시험하려면: python bond/collect_korea_bonds.py --synthetic")
+            sys.exit(2)
         source = "SYNTHETIC"
         yields_df, factors_df = collect_synthetic()
 
@@ -264,4 +247,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    ap = argparse.ArgumentParser(description="한국 채권시장 데이터 수집 -> data/30_BOND")
+    ap.add_argument("--synthetic", action="store_true",
+                    help="실데이터가 없을 때 Nelson-Siegel 합성 데이터를 대신 쓴다 (계산 시험용, 판단에 쓰지 말 것)")
+    main(ap.parse_args().synthetic)

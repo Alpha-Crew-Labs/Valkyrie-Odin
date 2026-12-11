@@ -53,6 +53,14 @@ OUT = FX / "fx_models.json"
 REPORT = WEB / "fx" / "report.html"   # public '(2)' page
 REPORT_BANS = ("Bloomberg", "블룸버그", "팀장님", "한화자산운용")        # vendor, the team lead, the company
 PUBLIC_REPORT_BANS = ("smbs.biz", "서울외국환중개")                     # FX_PUBLIC_REPORT=1: no broker quotes
+# FX_PUBLIC_REPORT=1: the 데이터 상태 table keeps date and state but no value for Yahoo rows and the ECOS table the
+# Korea Exchange compiles (802Y001); a row (pandas to_html: 계열, 출처, 최근, 최근값, 상태) whose value has a digit fails
+PUBLIC_STATUS_VALUE = re.compile(r"<td>(?:Yahoo |ECOS 802Y001)[^<]*</td>\s*<td>[^<]*</td>\s*<td>[^<]*\d[^<]*</td>")
+# pipeline/check.py's rule for the public FX pages, same expression (keep the two in step): a page this let through but
+# check.py rejected would make CI deploy the committed bundle, i.e. drop the whole day's v4 rebuild, not just this page
+PAGE_RULE = re.compile(r"[A-Za-z]:[\\/]+Users[\\/]|api[_-]?key=(?!\*)[^&\s\"'<>]{8,}|/api/[A-Za-z]+/[0-9A-Za-z]{16,}/"
+                       r"|sk-ant-|Bloomberg|블룸버그|팀장님|한화자산운용", re.I)
+PAGE_RULE_PUBLIC = re.compile(r"smbs\.biz|서울외국환중개", re.I)
 HIST_FROM = "2023-06-01"              # same replay window as the bond history (tools._load_bond)
 MARK = "@@VALKYRIE_FX@@"
 ANACONDA = Path(r"C:\ProgramData\anaconda3\python.exe")
@@ -127,6 +135,10 @@ if report:                                        # the project's own HTML repor
         # public build: no 서울외국환중개 / Yahoo-DXY reference panels (an older copy without the option fails here,
         # so the previous page stays rather than a page with those panels)
         fcr = PL.run(ds=ds, reference_panels=False) if public else PL.run(ds=ds)
+        if public:                                # and in its 데이터 상태 table no raw value from Yahoo or the ECOS
+            fcr.status = [{**s, "최근값": "공개본 생략"}   # table the Korea Exchange compiles (802Y001): date and state stay
+                          if str(s.get("출처", "")).startswith("Yahoo") or "802Y001" in str(s.get("출처", "")) else s
+                          for s in fcr.status]
         X.save_html_report(fcr, Path(report))
     except Exception as e:                        # the report is optional: the numbers above stand
         res["report_error"] = redact(f"{type(e).__name__}: {e}")[:160]
@@ -261,7 +273,8 @@ def _public_report(env):
 def report_problem(data, env, public):
     """Why this fx_forecast report must not become web/fx/report.html (None = fine): the public-repo guard's path and
     content rules, an exact scan for this machine's key values (never printed), vendor / team lead / company names,
-    local user paths, and in a public build the broker whose quotes may not be redistributed."""
+    local user paths, and in a public build the broker whose quotes may not be redistributed or a raw Yahoo / 802Y001
+    value in the data-status table."""
     spec = importlib.util.spec_from_file_location("public_repo_guard", REPO / "scripts" / "public_repo_guard.py")
     G = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(G)
@@ -277,6 +290,10 @@ def report_problem(data, env, public):
         why = "names a vendor, the team lead, the company or a non-redistributable source: " + ", ".join(b for b in bans if b in text)
     if not why and G.USER_PATH.search(text):
         why = "contains a local Windows user path"
+    if not why and public and PUBLIC_STATUS_VALUE.search(text):
+        why = "prints a raw Yahoo or 802Y001 value in the data-status table"
+    if not why and (PAGE_RULE.search(text) or (public and PAGE_RULE_PUBLIC.search(text))):
+        why = "fails the public-page rule of pipeline/check.py (local path, key value, vendor or company name)"
     return why
 
 
@@ -413,6 +430,9 @@ def main():
             msg = _redact(f"{type(exc).__name__}: {exc}", env)[:200]
             doc[name] = prev and {**prev, "status": "kept", "status_note": f"실행 실패 → 직전 파일 유지 · {msg}"}
             print(f"[fail] {name}: {msg}")
+            if not env.get("ECOS_API_KEY") and "ECOS" not in msg:
+                print(f"       {name}: no ECOS_API_KEY in .env or the environment, so the ECOS series it needs "
+                      "(KOSPI, USD/KRW, ...) were not downloaded")
             continue
         finally:
             if tmp:

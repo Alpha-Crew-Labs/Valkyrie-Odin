@@ -72,6 +72,25 @@ Each VALKYRIE terminal signal is shown next to the owner's own model for the sam
   - It produces 7 scenes of narration for the browser's speech synthesis.
 - All wording is **templates over engine and owner-model numbers**. No LLM generates any number.
 
+## D-020 · 2026-12-11 · Fresh-clone fixes for the server move: no made-up bond data, key precedence, KST, package floors
+- **Found by a fresh-clone run** of the public repo (no `.env`, newest packages), the way the IT team will start (`MIGRATION.md`).
+- **8511 bond, no made-up data:** with no ECOS data (no key, outage), `bond/collect_korea_bonds.py` wrote Nelson-Siegel synthetic yields (or FDR ETF prices as yields) over `data/30_BOND`, and the action plan and VALKYRIE's rates anchor read them. One click on '최신 데이터로 새로고침' then made `/api/state` answer 500 (composite None).
+  - Now the collector keeps the files and exits 2 unless `--synthetic` is given. `run_bond_app.ps1 -Refresh` then starts the app on the previous files.
+  - `tools._rates` and `anchors` treat None/NaN as no signal (shown as "—").
+  - Source unchanged: ECOS 817Y002 first, pykrx (4 KTB tenors) when installed.
+- **Keys:** `load_env()` lets a non-empty environment variable win over `.env`, and an empty `KEY=` line counts as unset. Before, `cp .env.example .env` plus keys given by systemd `Environment=` ran without keys, silently.
+- **Time zone:** `run_all.py` sets `TZ=Asia/Seoul` on Linux when TZ is empty (CI already did).
+- **Package floors:**
+  - `streamlit>=1.50`: the apps call `width="stretch"`, which needs 1.48+.
+  - `anthropic>=0.108`: `fallbacks=` on the beta messages API; 0.107 raises TypeError.
+- **FX publish gate:** `collect_fx.report_problem` also applies `check.py`'s page rule. A page `check.py` rejects is never written, so CI no longer drops the day's whole v4 rebuild over one page.
+- **Static bundle:** `web/data` and `decision_log.csv` no longer carry decisions recorded on the machine (`data/state/decisions.json`). The server's `/api/decisions` still does.
+- **Known, not fixed (external):** three sources answer 404 on every run, locally and in CI. The collectors keep the last files. Replacing them (e.g. OpenDART for CB) is a separate decision.
+  - NAVER `upjong/list` (sectors): last file 2026-10-01.
+  - `cb-zero-finder.vercel.app` (CB issues): last file 2026-09-30.
+  - `ipo-market-report.vercel.app` (IPO report meta): last file 2026-09-22.
+- **Not changed:** ontology 17/24, every β, signal and plan rule.
+
 ## D-019 · 2026-12-10 · Migration-ready repository: FX code in the repo, public FX pages, newest-date public build
 - **User request (정희강):** the site should look the same on GitHub as it does locally, because only the GitHub link will go to the IT team for the move to a company server (`MIGRATION.md`). Decisions on 2026-12-10:
   - Model (1) (fx_teamlead) code is published on the premise of the team lead's consent. Its screen is redrawn without the original design and without the company logo.
@@ -87,7 +106,7 @@ Each VALKYRIE terminal signal is shown next to the owner's own model for the sam
   - A checkout stamps every cache with the checkout time, so `collect_fx.py` restores each cache's age from its `saved_at_utc` before an in-repo run.
 - **Public FX pages:**
   - (1) `web/fx/teamlead.html`: VALKYRIE's own drawing of `fx_models.json` (`valkyrie/fx_page.py`), re-rendered by `collect_fx.py` and `snapshot.py`.
-  - (2) `web/fx/report.html`: fx_forecast's own HTML report, rebuilt only by in-repo runs (CI once a weekday after 16:00 KST, a company server once a day) and never copied from the owner's PC. The GitHub build sets `FX_PUBLIC_REPORT=1`: `pipeline.run(reference_panels=False)` drops the 서울외국환중개 swap/CRS/IRS panel and the Yahoo dollar-index panel (raw data whose redistribution is not allowed or not confirmed; neither feeds the model, so the numbers are the same), and `collect_fx.py`, `check.py` and the guard refuse a page that still names that broker. A company server leaves it unset and shows the full report internally. Checks on every build: guard content rules, key values, vendor / team lead / company names, local user paths; a failed check keeps the previous page.
+  - (2) `web/fx/report.html`: fx_forecast's own HTML report, rebuilt only by in-repo runs (CI once a weekday after 16:00 KST, a company server once a day) and never copied from the owner's PC. The GitHub build sets `FX_PUBLIC_REPORT=1`: `pipeline.run(reference_panels=False)` drops the 서울외국환중개 swap/CRS/IRS panel and the Yahoo dollar-index panel (raw data whose redistribution is not allowed or not confirmed; neither feeds the model, so the numbers are the same), and blanks the value cell of Yahoo and 802Y001 rows in its data-status table (source, date and state stay; '공개본 생략'); `collect_fx.py`, `check.py` and the guard refuse a page that still names that broker, and `collect_fx.py` and `check.py` one that still prints such a value. A company server leaves it unset and shows the full report internally. Checks on every build: guard content rules, key values, vendor / team lead / company names, local user paths; a failed check keeps the previous page.
   - Research rail: on the web (1)/(2) open these pages. On a server `/fx/teamlead` and `/fx/report` serve the owner's outputs first, then in-repo outputs, then these pages.
 - **Newest-date public build:** `snapshot_dates()` = the five fixed REPLAY dates + the newest engine date. The web boots at the newest date; it was frozen at 2026-09-30. `check.py` verifies this.
 - **Refresh:**

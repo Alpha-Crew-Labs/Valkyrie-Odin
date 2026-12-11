@@ -60,7 +60,7 @@ def main():
 
     logs = [D.REAL_ENTRY] + D.generate_simulated(e)
     (SNAPSHOT / "decision_log.json").write_text(json.dumps(logs, ensure_ascii=False, indent=2), encoding="utf-8")
-    with_perf = D.all_logs(e)
+    with_perf = D.all_logs(e, user=False)      # static bundle: no decisions recorded on this machine
     (SNAPSHOT / "decision_log.csv").write_text(D.to_csv(with_perf), encoding="utf-8-sig", newline="")
     print(f"decision log: {len(logs)} entries ({sum(l['source'] == 'SIMULATED' for l in logs)} SIMULATED)")
 
@@ -73,7 +73,7 @@ def main():
         anc = tools.anchors(e.resolve(d))
         states = {k: e.state(d, p["shock"], anc) for k, p in PRESETS.items()}
         rd = states["base"]["date"]
-        logs_asof = D.all_logs(e, as_of=rd)
+        logs_asof = D.all_logs(e, as_of=rd, user=False)
         for st in states.values():
             st["replay_conflicts"] = D.replay_conflicts(e, st, logs_asof)
             st["tools"] = tools.verdicts(st["date"], st["signals"])

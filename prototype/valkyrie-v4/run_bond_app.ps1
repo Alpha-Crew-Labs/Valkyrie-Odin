@@ -21,7 +21,10 @@ if ($Refresh -or -not (Test-Path $data)) {
     foreach ($s in "collect_korea_bonds", "kim_filter_korea_bond_real", "crisis_dashboard", "action_plan") {
         Write-Host "== $s =="
         & $py "bond\$s.py"
-        if ($LASTEXITCODE -ne 0) { throw "$s 실패" }
+        if ($LASTEXITCODE -ne 0) {
+            if (Test-Path $data) { Write-Warning "$s 실패 - 기존 데이터로 앱을 띄웁니다"; break }
+            throw "$s 실패"
+        }
     }
 }
 

@@ -159,6 +159,9 @@ def wait_for(items: list[tuple], limit: float, host: str) -> dict:
 
 
 def main() -> int:
+    if os.name == "posix" and not os.environ.get("TZ"):
+        os.environ["TZ"] = "Asia/Seoul"   # collectors and the server count days and market hours in local time (CI sets TZ too)
+        time.tzset()
     env_file = load_env()
     ap = argparse.ArgumentParser(description="VALKYRIE v4: pipeline + server + owner apps")
     ap.add_argument("--offline", action="store_true", help="skip data collection; server without the hourly refresh")

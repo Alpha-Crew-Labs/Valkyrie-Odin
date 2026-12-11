@@ -99,7 +99,10 @@ if pages:   # D-019: the public '(1)' / '(2)' pages (same bans as pipeline/colle
     public = os.environ.get("FX_PUBLIC_REPORT", "").strip().lower() in ("1", "true", "yes")
     rx = (r"[A-Za-z]:[\\/]+Users[\\/]|api[_-]?key=(?!\*)[^&\s\"'<>]{8,}|/api/[A-Za-z]+/[0-9A-Za-z]{16,}/"
           r"|sk-ant-|Bloomberg|블룸버그|팀장님|한화자산운용" + (r"|smbs\.biz|서울외국환중개" if public else ""))
-    bad = [p.name for p in pages if re.search(rx, p.read_text(encoding="utf-8"), re.I)]
+    # ... and (public build) no raw Yahoo / 802Y001 value in the report's data-status table (date and state only)
+    status_rx = r"<td>(?:Yahoo |ECOS 802Y001)[^<]*</td>\s*<td>[^<]*</td>\s*<td>[^<]*\d[^<]*</td>"
+    bad = [p.name for p in pages if re.search(rx, p.read_text(encoding="utf-8"), re.I)
+           or (public and re.search(status_rx, p.read_text(encoding="utf-8")))]
     check("4. public FX pages have no local paths, keys, vendor or company names"
           + (" or non-redistributable sources" if public else ""), not bad,
           ", ".join(sorted(p.name for p in pages)) + (f" · problem: {', '.join(bad)}" if bad else ""))

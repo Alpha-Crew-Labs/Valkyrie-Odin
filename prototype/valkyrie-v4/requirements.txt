@@ -1,7 +1,7 @@
 # VALKYRIE v4 — server.py and pipeline/ need only the standard library (+ anthropic for the AI assistant).
 # The owner apps (macro 8501 / bond 8511 / equity 8512) need the scientific stack below.
-anthropic>=0.40
-streamlit>=1.40
+anthropic>=0.108        # valkyrie/ai.py: beta messages.create(fallbacks=...) (0.107 raises TypeError)
+streamlit>=1.50         # the apps call st.button / st.dataframe(width="stretch") (1.48+)
 pandas>=2.2
 numpy>=2.0
 scipy>=1.14
