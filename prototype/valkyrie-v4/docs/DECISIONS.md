@@ -85,6 +85,7 @@ Each VALKYRIE terminal signal is shown next to the owner's own model for the sam
   - `anthropic>=0.108`: `fallbacks=` on the beta messages API; 0.107 raises TypeError.
 - **FX publish gate:** `collect_fx.report_problem` also applies `check.py`'s page rule. A page `check.py` rejects is never written, so CI no longer drops the day's whole v4 rebuild over one page.
 - **Static bundle:** `web/data` and `decision_log.csv` no longer carry decisions recorded on the machine (`data/state/decisions.json`). The server's `/api/decisions` still does.
+- **Repository setting (owner, 2026-12-11):** fork pull-request runs now wait for maintainer approval for all external contributors, not only first-time ones (stricter than noted in D-019). A pull-request run can restore `main`'s Actions caches, so no outside code runs before a maintainer looks at it.
 - **Known, not fixed (external):** three sources answer 404 on every run, locally and in CI. The collectors keep the last files. Replacing them (e.g. OpenDART for CB) is a separate decision.
   - NAVER `upjong/list` (sectors): last file 2026-10-01.
   - `cb-zero-finder.vercel.app` (CB issues): last file 2026-09-30.
