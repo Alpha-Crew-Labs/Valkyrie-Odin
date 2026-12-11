@@ -7,7 +7,8 @@
   EQUITY 김유찬 :8512 주식 시장 진단 — equity/equity_plan.py run read-only in the project venv (pandas lives there, not
          in the server's stdlib Python); expanding-window rules → point-in-time. Cached in data/state/tools_equity.json.
   FX     정희강 :8505 원/달러 전망 + v11 적정환율 — data/40_FX/fx_models.json written by pipeline/collect_fx.py (the two
-         FX projects run read-only); outside the chain, shown as MACRO desk evidence (D-018). Reader: valkyrie/fx.py.
+         FX projects, in-repo copies under fx/, run read-only); outside the chain, shown as MACRO desk evidence
+         (D-018, D-019). Reader: valkyrie/fx.py.
 
 VALKYRIE never writes into those apps' folders; the apps are not modified.
 """

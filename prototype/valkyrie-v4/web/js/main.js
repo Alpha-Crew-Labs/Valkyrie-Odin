@@ -49,6 +49,7 @@
     A.init().then(function (meta) {
       S.meta = meta;
       $("b3v").textContent = (A.online ? "LOCAL SERVER · " : A.mode === "web" ? "PUBLIC WEB · SNAPSHOT · " : "OFFLINE BUNDLE · ") + meta.rows + " DAYS";
+      if (A.online && VK.rail && VK.rail.setServer) VK.rail.setServer(true);
       var nO = Object.keys(meta.ontology.nodes).length, nR = meta.ontology.edges.length;
       $("b1v").textContent = nO + " / " + nO; $("b2v").textContent = nR + " / " + nR;
       C.build(meta.ontology);

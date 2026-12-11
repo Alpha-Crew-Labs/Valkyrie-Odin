@@ -5,9 +5,11 @@
   var host = location.hostname && location.hostname !== "" ? location.hostname : "localhost";
   function local(port, path) { return "http://" + (host === "127.0.0.1" ? "localhost" : host) + ":" + port + (path || "/"); }
   // Public web build (GitHub Pages): the owners' Streamlit apps live on a teammate's PC, not on the web host.
+  // First guess from the host name; main.js then calls VK.rail.setServer(true) when /api answers, so a company server
+  // reached by a DNS name (not a private IP) still gets the local tools (D-019).
   var WEB = location.protocol !== "file:" && !/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[::1\]|0\.0\.0\.0|$)/.test(host);
 
-  var TOOLS = [
+  function tools() { return [
     { owner: "정희강", domain: "MACRO", items: [
       { mark: "M", name: "Quant Macro Terminal", tag: "STREAMLIT", url: local(8501), probe: true, primary: true, local: true,
         hint: ":8501 · macro\\run_macro.ps1" },
@@ -16,10 +18,10 @@
       // D-018: USD/KRW owner models (their numbers are in the chain view via data/40_FX; these open the full tools)
       { mark: "FX", name: "원/달러 전망 · 방향·범위", tag: "STREAMLIT", url: local(8505), probe: true, local: true,
         hint: ":8505 · fx_forecast 대시보드", webAct: "fx", webHint: "한은 노드 인사이트 · 원/달러 블록" },
-      { mark: "v11", name: "채권리서치 원달러 Quant 모델 (1)", tag: "HTML", url: "/fx/teamlead", probe: true, local: true, hideOnWeb: true,
-        hint: "적정환율 · 방향 시그널 · 최신본" },
-      { mark: "R", name: "채권리서치 원달러 Quant 모델 (2)", tag: "HTML", url: "/fx/report", probe: true, local: true, hideOnWeb: true,
-        hint: "fx_forecast 보고용 리포트 · 최신본" }
+      { mark: "v11", name: "채권리서치 원달러 Quant 모델 (1)", tag: "HTML", url: "/fx/teamlead", probe: true, local: true,
+        webUrl: "fx/teamlead.html", hint: "적정환율 · 방향 시그널 · 최신본" },
+      { mark: "R", name: "채권리서치 원달러 Quant 모델 (2)", tag: "HTML", url: "/fx/report", probe: true, local: true,
+        webUrl: "fx/report.html", hint: "fx_forecast 보고용 리포트 · 최신본" }
     ] },
     { owner: "정훈", domain: "RATES", items: [
       { mark: "채권", name: "채권 위기 진단 · 액션 플랜", tag: "STREAMLIT", url: local(8511), probe: true, local: true,
@@ -36,8 +38,21 @@
           : { mark: "v3", name: "VALKYRIE v3 기준본", tag: "PROTOTYPE", url: local(8765, "/valkyrie-v3/"), probe: true,
               hint: ":8765 · 읽기 전용 폴백" }
     ] }
-  ];
-  if (WEB) TOOLS.forEach(function (g) { g.items = g.items.filter(function (it) { return !it.hideOnWeb; }); });
+  ]; }
+  function build() {
+    var t = tools();
+    if (WEB) t.forEach(function (g) {
+      g.items = g.items.filter(function (it) { return !it.hideOnWeb; }).map(function (it) {
+        // a page that ships with the site (web/fx/*.html) is a normal link on the public web
+        return it.webUrl ? Object.assign({}, it, { url: it.webUrl, local: false }) : it;
+      });
+    });
+    return t;
+  }
+  var TOOLS = build();
+  if (location.protocol === "file:") TOOLS.forEach(function (g) {   // file://: relative pages open, nothing is probed
+    g.items.forEach(function (it) { if (it.webUrl) { it.url = it.webUrl; it.local = false; it.probe = false; } });
+  });
   var state = {};   // url -> "live" | "down"
   var info = {};    // port -> {text, tone} : owner-model verdict pushed by main.js (VK.rail.setInfo)
   var brief = {};   // {label, isNew} : hourly briefing edition pushed by brief.js (VK.rail.setBrief)
@@ -143,7 +158,12 @@
 
   window.VK = window.VK || {};
   window.VK.rail = { setInfo: function (m) { info = m || {}; if (el) render(); },
-                     setBrief: function (b) { brief = b || {}; if (el) render(); } };
+                     setBrief: function (b) { brief = b || {}; if (el) render(); },
+                     setServer: function (on) {   // main.js: /api answered → this host runs server.py (local PC or company server)
+                       if (!on || !WEB) return;
+                       WEB = false; TOOLS = build(); state = {}; lastCheck = 0;
+                       if (el) { render(); check(); }
+                     } };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();

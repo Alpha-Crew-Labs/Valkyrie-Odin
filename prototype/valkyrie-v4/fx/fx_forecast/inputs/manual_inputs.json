@@ -1,0 +1,27 @@
+{
+ "usd_supply": {
+  "hedge": {
+   "DIA": 0.0,
+   "DIL": 0.0,
+   "EQA": 0.0,
+   "DEBTA": 0.8,
+   "EQL": 0.1,
+   "DEBTL": 0.9
+  },
+  "ca_forecast": {
+   "2026": {
+    "value": 5000.0,
+    "source": "한국은행 경제전망(2026-11-26)",
+    "date": "2026-11-26"
+   },
+   "2027": {
+    "value": 5400.0,
+    "source": "한국은행 경제전망(2026-11-26)",
+    "date": "2026-11-26"
+   }
+  },
+  "ytd_through": "",
+  "eql_annualize": false,
+  "next_outflow": "scale"
+ }
+}

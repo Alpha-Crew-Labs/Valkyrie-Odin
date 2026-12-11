@@ -8,10 +8,11 @@ name: Deploy VALKYRIE to GitHub Pages
 #   /v2.5/   v2.5 static fallback
 #
 # Quota-friendly cadence (GitHub Pages / Actions): every 30 minutes during KR market hours (market tiles only),
-# a full refresh at the KR close (17:07 KST, also persists the refreshed daily series back to main so the public
-# chain keeps moving without any API key), a few full refreshes in the evening/night, three per day on weekends.
-# The v4 bundle is recomputed from public data; if any step fails the committed bundle ships instead
-# (no fabricated values). Natural-language AI and real-time polling need the local server (run.ps1).
+# a full refresh at the KR close (17:07 KST), a few full refreshes in the evening/night, three per day on weekends.
+# GitHub runs scheduled jobs late or drops them, so every full refresh persists the refreshed daily series (and the
+# USD/KRW model file once a day after 16:00 KST) back to main: the public chain keeps moving whichever runs happen.
+# The v4 bundle is recomputed from public data and boots at the newest EOD (D-019); if any step fails the committed
+# bundle ships instead (no fabricated values). Natural-language AI and real-time polling need the server (run.ps1).
 
 on:
   push:
@@ -19,6 +20,8 @@ on:
       - main
     paths:
       - 'prototype/valkyrie-v4/**'
+      # FX owner code/cache syncs do not change the site by themselves (data/40_FX and web/fx still deploy)
+      - '!prototype/valkyrie-v4/fx/**'
       - 'prototype/valkyrie-v2.5/**'
       - 'prototype/valkyrie-v3/**'
       - 'scripts/update_equity_snapshot.mjs'
@@ -43,6 +46,11 @@ on:
     # Weekends: three light full refreshes.
     - cron: '7 1,9,17 * * 0,6'
   workflow_dispatch:
+    inputs:
+      fx:
+        description: 'Run the USD/KRW models now (ignore the once-a-day-after-16:00 KST rule)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -51,7 +59,9 @@ permissions:
 
 concurrency:
   group: github-pages
-  cancel-in-progress: true
+  # Never cancel a running refresh: the KR-close run does the USD/KRW models and the persist (up to ~30 min), and a
+  # push, a workflow_run or a market-tile run arriving meanwhile waits. GitHub keeps only the newest queued run.
+  cancel-in-progress: false
 
 jobs:
   deploy:
@@ -63,8 +73,12 @@ jobs:
     env:
       # Market-hours runs only refresh the market tiles; everything else is a full refresh.
       V4_FULL_REFRESH: ${{ github.event_name != 'schedule' || github.event.schedule != '*/30 0-7 * * 1-5' }}
-      # The KR-close run (and a manual run) commits the refreshed daily series so the public chain stays continuous.
-      V4_PERSIST: ${{ github.event.schedule == '7 8 * * 1-5' || github.event_name == 'workflow_dispatch' }}
+      # Every full refresh commits the refreshed daily series so the public chain stays continuous (GitHub drops
+      # scheduled runs often, so no single run is relied on). Only changed rows make a commit.
+      V4_PERSIST: ${{ github.event_name != 'schedule' || github.event.schedule != '*/30 0-7 * * 1-5' }}
+      # The '(2)' report page is built for the public site: no 서울외국환중개 / Yahoo-DXY reference panels (their raw
+      # data may not be redistributed); pipeline/check.py and scripts/public_repo_guard.py refuse a page that has them.
+      FX_PUBLIC_REPORT: '1'
       # v4 timestamps (collector fetchedAt, snapshot built_at, KR close detection) are Korean time.
       TZ: Asia/Seoul
     steps:
@@ -174,6 +188,69 @@ jobs:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python pipeline/collect.py
 
+      # USD/KRW owner models (D-018/D-019): the in-repo fx/ copies, once per weekday after 16:00 KST (collect_fx skips
+      # otherwise; a model that failed is tried again on later runs that day, at most 3 tries; a manual run with the
+      # 'fx' box ticked runs them now). Yahoo/SEIBro/FreeSIS/관세청 data and the FX projects' copies of the ECOS
+      # tables compiled by the Korea Exchange (802Y001) are never committed: they are fetched at run time and kept
+      # between runs in the Actions cache only (the main site's KOSPI/KOSDAQ closes in data/00_RAW are, see D-019). A failed or partial model keeps its previous block (no degraded numbers).
+      # The same run re-renders the '(1)' page web/fx/teamlead.html and rebuilds the '(2)' report page
+      # web/fx/report.html as a public build (FX_PUBLIC_REPORT, checked: no keys, vendor names, local paths or
+      # non-redistributable sources, else the previous page stays).
+      - name: Install USD/KRW model dependencies
+        id: v4_fx_deps
+        if: env.V4_FULL_REFRESH == 'true'
+        continue-on-error: true
+        run: python -m pip install --quiet --disable-pip-version-check scipy scikit-learn pyarrow requests plotly
+
+      - name: Restore USD/KRW runtime caches (Actions cache only, never committed)
+        if: env.V4_FULL_REFRESH == 'true' && steps.v4_fx_deps.outcome == 'success'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            prototype/valkyrie-v4/fx/fx_forecast/data_cache/yahoo
+            prototype/valkyrie-v4/fx/fx_forecast/data_cache/ecos/802Y001*
+            prototype/valkyrie-v4/fx/fx_teamlead/data_cache/yahoo
+            prototype/valkyrie-v4/fx/fx_teamlead/data_cache/seibro
+            prototype/valkyrie-v4/fx/fx_teamlead/data_cache/freesis
+            prototype/valkyrie-v4/fx/fx_teamlead/data_cache/tradedata
+            prototype/valkyrie-v4/fx/fx_teamlead/data_cache/ecos/802Y001*
+          key: fx-runtime-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: fx-runtime-
+
+      - name: Refresh v4 USD/KRW owner models (once a day after 16:00 KST)
+        id: v4_fx
+        if: env.V4_FULL_REFRESH == 'true' && steps.v4_fx_deps.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 25
+        working-directory: prototype/valkyrie-v4
+        env:
+          PYTHONIOENCODING: utf-8
+          ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
+          FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
+          FX_FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.fx && 'true' || 'false' }}
+        run: |
+          if [ "$FX_FORCE" = "true" ]; then
+            python pipeline/collect_fx.py --repo
+          else
+            python pipeline/collect_fx.py --repo --daily-after 16
+          fi
+
+      - name: Save USD/KRW runtime caches
+        # also after a failed or timed-out attempt, so a slow first download is not repeated from nothing
+        if: ${{ !cancelled() && (steps.v4_fx.outputs.ran == 'true' || steps.v4_fx.outcome == 'failure' || steps.v4_fx.outcome == 'cancelled') }}
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            prototype/valkyrie-v4/fx/fx_forecast/data_cache/yahoo
+            prototype/valkyrie-v4/fx/fx_forecast/data_cache/ecos/802Y001*
+            prototype/valkyrie-v4/fx/fx_teamlead/data_cache/yahoo
+            prototype/valkyrie-v4/fx/fx_teamlead/data_cache/seibro
+            prototype/valkyrie-v4/fx/fx_teamlead/data_cache/freesis
+            prototype/valkyrie-v4/fx/fx_teamlead/data_cache/tradedata
+            prototype/valkyrie-v4/fx/fx_teamlead/data_cache/ecos/802Y001*
+          key: fx-runtime-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Rebuild v4 model, snapshots and public bundle
         id: v4_bundle
         continue-on-error: true
@@ -190,7 +267,7 @@ jobs:
         if: steps.v4_bundle.outcome != 'success'
         run: |
           echo 'v4 rebuild failed; deploying the committed snapshot bundle (no fabricated values).'
-          git checkout -- prototype/valkyrie-v4/web/data prototype/valkyrie-v4/data
+          git checkout -- prototype/valkyrie-v4/web/data prototype/valkyrie-v4/web/fx prototype/valkyrie-v4/data
           git clean -fdq prototype/valkyrie-v4/web/data
 
       - name: Report v4 refresh outcomes
@@ -198,8 +275,15 @@ jobs:
           echo "v4 NAVER market data: ${{ steps.v4_naver.outcome }}"
           echo "v4 research samples:  ${{ steps.v4_research.outcome }} (full refresh: ${{ env.V4_FULL_REFRESH }})"
           echo "v4 daily series:      ${{ steps.v4_series.outcome }}"
+          echo "v4 USD/KRW models:    ${{ steps.v4_fx.outcome }} (ran: ${{ steps.v4_fx.outputs.ran }})"
           echo "v4 bundle rebuild:    ${{ steps.v4_bundle.outcome }}"
           echo "v4 persist to main:   ${{ env.V4_PERSIST }} (event: ${{ github.event_name }} ${{ github.event.schedule }})"
+          # failed collectors show up as warnings on the run page (the last committed data was used for them)
+          for s in "NAVER market data=${{ steps.v4_naver.outcome }}" "research samples=${{ steps.v4_research.outcome }}" \
+                   "daily series (ECOS/FRED)=${{ steps.v4_series.outcome }}" "USD/KRW models=${{ steps.v4_fx.outcome }}" \
+                   "bundle rebuild=${{ steps.v4_bundle.outcome }}"; do
+            case "$s" in *=failure) echo "::warning title=v4 refresh::${s%%=*} failed - the last committed data was used";; esac
+          done
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -244,20 +328,29 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v5
 
-      # After the deploy: keep the public daily series continuous without API keys. Only the small ECOS/FRED
-      # CSVs (one row per day) and their manifest are committed; the NAVER/research snapshots are rebuilt every
-      # run and never committed. "[skip ci]" prevents this push from re-triggering the deploy.
+      # After the deploy (also when the deploy itself failed): keep the public daily series continuous. Only the
+      # small ECOS/FRED CSVs (one row per day) and their manifest are committed, plus the USD/KRW model file and its
+      # two pages when the FX step wrote the file (also after a failed model: its block says 'kept' and the day's try
+      # count must reach the next run). A collector that failed this run left its previous CSV untouched, so a partial
+      # refresh is safe to commit. NAVER/research snapshots are rebuilt every run and never committed. A run whose only
+      # change is the manifest's collection time commits nothing. GITHUB_TOKEN pushes start no workflow (and "[skip ci]"
+      # keeps it that way), so the public-repo guard checks the commit here before the push.
       - name: Persist refreshed v4 daily series
-        if: env.V4_PERSIST == 'true' && steps.v4_series.outcome == 'success' && steps.v4_bundle.outcome == 'success'
+        if: ${{ !cancelled() && env.V4_PERSIST == 'true' && steps.v4_bundle.outcome == 'success' && (steps.v4_series.outcome == 'success' || steps.v4_series.outcome == 'failure' || steps.v4_fx.outputs.ran == 'true') }}
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add prototype/valkyrie-v4/data/00_RAW/*.csv prototype/valkyrie-v4/data/00_RAW/_manifest.json
-          if git diff --cached --quiet; then
-            echo 'No daily-series changes to persist.'
+          if [ "${{ steps.v4_fx.outputs.ran }}" = "true" ]; then
+            git add prototype/valkyrie-v4/data/40_FX/fx_models.json prototype/valkyrie-v4/web/fx/teamlead.html prototype/valkyrie-v4/web/fx/report.html
+          fi
+          if git diff --cached --quiet -- . ':(exclude)prototype/valkyrie-v4/data/00_RAW/_manifest.json'; then
+            echo 'No daily-series changes to persist (at most the manifest time moved).'
             exit 0
           fi
           git commit -m 'data(v4): persist refreshed public daily series [skip ci]'
           git checkout -- .          # the rest of the refreshed tree was only needed for the deploy above
+          git clean -fdq             # and so were its new untracked files (ignored runtime caches stay)
           git pull --rebase origin main
+          python scripts/public_repo_guard.py --range HEAD~1..HEAD
           git push origin HEAD:main

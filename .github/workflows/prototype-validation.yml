@@ -10,6 +10,10 @@ on:
       - 'prototype/valkyrie-v4/valkyrie/**'
       - 'prototype/valkyrie-v4/pipeline/**'
       - 'prototype/valkyrie-v4/server.py'
+      - 'prototype/valkyrie-v4/run_all.py'
+      - 'prototype/valkyrie-v4/fx/**'
+      - 'prototype/valkyrie-v4/data/40_FX/**'
+      - 'scripts/public_repo_guard.py'
       - 'scripts/validate_prototype.mjs'
       - 'scripts/validate_v25.mjs'
       - 'scripts/validate_v3.mjs'
@@ -32,6 +36,10 @@ on:
       - 'prototype/valkyrie-v4/valkyrie/**'
       - 'prototype/valkyrie-v4/pipeline/**'
       - 'prototype/valkyrie-v4/server.py'
+      - 'prototype/valkyrie-v4/run_all.py'
+      - 'prototype/valkyrie-v4/fx/**'
+      - 'prototype/valkyrie-v4/data/40_FX/**'
+      - 'scripts/public_repo_guard.py'
       - 'scripts/validate_prototype.mjs'
       - 'scripts/validate_v25.mjs'
       - 'scripts/validate_v3.mjs'
@@ -122,6 +130,7 @@ jobs:
         working-directory: prototype/valkyrie-v4
         env:
           PYTHONIOENCODING: utf-8
+          FX_PUBLIC_REPORT: '1'      # the committed '(2)' page must be the public build (no broker quotes)
         run: |
-          python -m compileall -q valkyrie pipeline server.py
+          python -m compileall -q valkyrie pipeline server.py run_all.py fx
           python pipeline/check.py

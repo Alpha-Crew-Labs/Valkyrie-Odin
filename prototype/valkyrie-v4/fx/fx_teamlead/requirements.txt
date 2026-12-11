@@ -1,0 +1,7 @@
+# Python 3.9 이상. 아나콘다에는 모두 들어 있다 (따로 설치할 것 없음).
+# 일반 파이썬이면:  python -m pip install -r requirements.txt
+pandas>=1.5
+numpy>=1.23
+requests>=2.28
+truststore>=0.9 ; python_version >= "3.10"   # TLS 검사 프록시 대응 (윈도우 인증서 저장소)
+fonttools>=4.38    # 화면 글꼴을 쓰인 글자만 잘라 넣기 (없으면 원본 HTML 의 글꼴 사용)

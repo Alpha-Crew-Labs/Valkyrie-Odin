@@ -4,6 +4,7 @@
 #   .\run.ps1 -ServeOnly   start the server only
 #   .\run.ps1 -Team        listen on all interfaces so teammates on the LAN can open it
 # Collection failures are non-fatal: collectors keep the previous files for any series that fail.
+# Any OS, with the owner apps too (company server entry point, MIGRATION.md): python run_all.py
 param([switch]$Offline, [switch]$ServeOnly, [switch]$Team, [int]$Port = 4134)
 
 $ErrorActionPreference = "Stop"
@@ -27,7 +28,7 @@ if (-not $ServeOnly) {
         Step "00_RAW  Naver Finance" "pipeline\collect_naver.py" -Soft
         Step "00_RAW  research (CB Zero Finder / 38 / NAVER)" "pipeline\collect_research.py" -Soft
         Step "00_RAW  ECOS / FRED" "pipeline\collect.py" -Soft
-        Step "40_FX   USD/KRW owner models (FX_*_DIR in .env)" "pipeline\collect_fx.py" -Soft
+        Step "40_FX   USD/KRW owner models (fx/, or FX_*_DIR in .env; FX_SKIP=1 skips)" "pipeline\collect_fx.py" -Soft
     }
     Step "10_MODEL" "pipeline\model.py"
     Step "20_SNAPSHOT + offline bundle" "pipeline\snapshot.py"

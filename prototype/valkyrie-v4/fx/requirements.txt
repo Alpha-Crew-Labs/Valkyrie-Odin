@@ -1,0 +1,15 @@
+# FX owner models (prototype/valkyrie-v4/fx). Run pipeline/collect_fx.py and the 8505 app with these.
+# Tested on Python 3.12 and 3.14 (pandas 3.0, numpy 2.4, scipy 1.18, scikit-learn 1.9, pyarrow 23).
+pandas>=2.2
+numpy>=2.0
+scipy>=1.13          # fxnow/vol.py (GARCH)
+scikit-learn>=1.4    # fxnow/backtest.py (AUC in the validation summary)
+pyarrow>=17          # fxnow parquet caches
+requests>=2.32
+truststore>=0.9 ; python_version >= "3.10"   # company networks that inspect TLS (uses the OS certificate store)
+# 8505 dashboard, HTML report and Excel export
+streamlit>=1.40
+plotly>=5.24
+openpyxl>=3.1
+# tests: python -m pytest fx/fx_forecast/tests -q
+pytest>=8

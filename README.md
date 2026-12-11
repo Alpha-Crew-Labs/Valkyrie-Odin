@@ -11,11 +11,13 @@ VALKYRIE는 매크로·금리·채권·주식/IPO 리서치를 하나의 온톨�
 
 ## Current Build
 
-현재 활성 버전은 **`prototype/valkyrie-v4`** 입니다. 실데이터 파이프라인(ECOS · FRED · NAVER · DART · 38)과 로컬 서버, 담당자 모델(8501 · 8511 · 8512) 결합, AI 어시스턴트가 들어 있습니다.
+현재 활성 버전은 **`prototype/valkyrie-v4`** 입니다. 실데이터 파이프라인(ECOS · FRED · NAVER · DART · 38)과 로컬 서버, 담당자 모델(8501 · 8505 · 8511 · 8512) 결합, AI 어시스턴트가 들어 있습니다.
 
 **온라인 정본: https://alpha-crew-labs.github.io/Valkyrie-Odin/**
 
-GitHub Pages가 공개 데이터로 스냅샷 번들을 다시 계산해 배포합니다 (한국 장중 30분마다 시장 타일, 장마감 17:07 KST와 저녁·밤 3시간마다 전체 갱신, main 푸시 때). 일별 시계열은 API 키 없이 공개 소스(FRED 공개 CSV, 공개 시장금리 종가)로 이어지며 장마감 실행이 main에 보존합니다. 인텔리전스 체인 · SHOCK 프리셋 What-If · 판단 로그 · 리플레이 · 브리핑 · 소개 페이지(`/intro/`)가 서버 없이 동작합니다. 자연어 AI 어시스턴트와 실시간 시세 폴링, 담당자 Streamlit 앱은 로컬 실행(`run.ps1`)에서만 켜집니다.
+**회사 서버 이전: [`MIGRATION.md`](./MIGRATION.md)** — 이 저장소만으로 설치 · 상시 운영 · 업데이트하는 방법 (IT 개발팀용).
+
+GitHub Pages가 공개 데이터로 스냅샷 번들을 다시 계산해 배포합니다 (한국 장중 30분마다 시장 타일, 장마감 17:07 KST와 저녁·밤 3시간마다 전체 갱신, main 푸시 때). 일별 시계열은 API 키 없이 공개 소스(FRED 공개 CSV, 공개 시장금리 종가)로 이어지며 전체 갱신마다 main에 보존합니다. 원/달러 담당 모델 두 개는 평일 16시 이후 하루 한 번 다시 계산합니다. 인텔리전스 체인 · SHOCK 프리셋 What-If · 판단 로그 · 리플레이 · 브리핑 · 원/달러 (1)·(2) 화면 · 소개 페이지(`/intro/`)가 서버 없이 동작합니다. 자연어 AI 어시스턴트와 실시간 시세 폴링, 담당자 Streamlit 앱은 서버 실행(`run.ps1` 또는 `run_all.py`)에서만 켜집니다.
 
 | 경로 | 내용 |
 |---|---|
@@ -33,13 +35,14 @@ cd Valkyrie-Odin/prototype/valkyrie-v4
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\run.ps1 -Offline          # http://127.0.0.1:4134/  (수집 생략 · 스냅샷으로 실행)
+.\.venv\Scripts\python.exe run_all.py   # 어느 OS든: 파이프라인 + 서버 + 담당자 앱 한 번에
 ```
 
 v4 build:
 
 - 17 Objects / 24 Relations (KOSPI 추가) — β마다 데이터 근거 표기
 - 질문창으로 시작하는 홈 → 체인 재계산 → 데스크별 액션 플랜
-- 담당자 모델(매크로 8501 · 채권 8511 · 주식 8512)을 입력으로 결합
+- 담당자 모델(매크로 8501 · 원/달러 8505 · 채권 8511 · 주식 8512)을 입력으로 결합
 - 노드 수준(1년 백분위) · 스트레스 온도계 · What-If 충격 전파
 - 5개 시점 Replay · Decision Log · 보유 기록 · ODIN 발행
 - NAVER 실시간 시세 · SITREP · 매시 브리핑 (숫자는 엔진만)

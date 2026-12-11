@@ -1,6 +1,7 @@
 """USD/KRW owner models (MACRO · 정희강): reader for data/40_FX/fx_models.json (docs/DECISIONS.md D-018).
 
-Both models are computed outside VALKYRIE (pipeline/collect_fx.py runs the owner's projects read-only):
+Both models are computed by the owner's own code, never here (pipeline/collect_fx.py runs the in-repo copies under fx/
+or, on the owner's PC, the live projects, read-only; D-019):
   fx_forecast  서울 15:30 종가의 1주·1개월·3개월 방향 확률과 분위수 범위 (2010~ 표본외 보정)
   fx_teamlead  v11 적정환율 (지수 가중 최소제곱, 매주 재추정) · 괴리 · 모멘텀 1주/1개월 · 주간 점수판
 

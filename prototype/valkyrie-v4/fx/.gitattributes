@@ -1,0 +1,4 @@
+# FX caches: parquet is binary; CSV/JSON keep LF so fx/SYNC_MANIFEST.json hashes match on every OS.
+*.parquet binary
+*.csv text eol=lf
+*.json text eol=lf
