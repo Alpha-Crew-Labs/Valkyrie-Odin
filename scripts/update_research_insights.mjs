@@ -6,9 +6,13 @@ import { promisify } from 'node:util';
 
 const execFileAsync = promisify(execFile);
 const OUT = path.join(process.cwd(), 'prototype', 'valkyrie-v3', 'data', 'research-insights.json');
-const IPO_META = 'https://ipo-market-report.vercel.app/report-meta.json';
-const IPO_PDF = 'https://ipo-market-report.vercel.app/report.pdf';
-const CB_API = 'https://cb-zero-finder.vercel.app/api/cb-latest';
+// Source products live in the consolidated Work Hub deployment (apps/ipo-market-report, apps/cb-zero-finder).
+// The standalone ipo-market-report / cb-zero-finder Vercel projects were retired on 2026-12-07.
+const IPO_PAGE = 'https://lewis-work.vercel.app/ipo/';
+const IPO_META = 'https://lewis-work.vercel.app/ipo/report-meta.json';
+const IPO_PDF = 'https://lewis-work.vercel.app/ipo/report.pdf';
+const CB_PAGE = 'https://lewis-work.vercel.app/cb/';
+const CB_API = 'https://lewis-work.vercel.app/api/cb-latest';
 const UA = 'Mozilla/5.0 (compatible; VALKYRIE-ResearchOS/1.0; +https://alpha-crew-labs.github.io/Valkyrie-Odin/)';
 
 async function fetchAny(url, { json = false, timeout = 20000 } = {}) {
@@ -56,7 +60,7 @@ async function collectIpo() {
   const out = {
     ok: false,
     source: 'IPO Market Report',
-    url: 'https://ipo-market-report.vercel.app/',
+    url: IPO_PAGE,
     generatedAt: null,
     period: null,
     companies: null,
@@ -92,9 +96,13 @@ async function collectIpo() {
     await fs.rm(tmp, { force: true });
     const text = String(stdout || '');
 
+    // Report layout since 2026-12: summary cards print the label above the value and the current-return
+    // sentence reads "분석 대상 N개 종목 중 현재 공모가 상회 A개(P%), 상장일 역순". Both patterns use \s so a
+    // wrapped line (pdftotext -layout) still matches; the older label:value layout stays as a fallback.
+    const scope = first(text, /분석\s*대상\s*(\d+)\s*개\s*종목\s*중\s*현재\s*공모가\s*상회\s*(\d+)\s*개\s*\(\s*([+-]?\d+(?:\.\d+)?)\s*%\s*\)/i);
     const avg = first(text, /현재\s*수익률\s*평균\s*\(공모가\s*대비\)\s*[:：]\s*([+-]?\d+(?:\.\d+)?)\s*%/i)
       || first(text, /전체\s*평균\s*[:：]\s*([+-]?\d+(?:\.\d+)?)\s*%/i);
-    const med = first(text, /중앙값\s*[:：]\s*([+-]?\d+(?:\.\d+)?)\s*%/i);
+    const med = first(text, /현재\s*수익률\s*중앙값\s*[:：]?\s*([+-]?\d+(?:\.\d+)?)\s*%/i);
     const above = first(text, /공모가\s*상회\s*종목\s*[:：]\s*(\d+)\s*개\s*\(\s*([+-]?\d+(?:\.\d+)?)\s*%\s*\)/i);
     const below = first(text, /공모가\s*하회\s*종목\s*[:：]\s*(\d+)\s*개\s*\(\s*([+-]?\d+(?:\.\d+)?)\s*%\s*\)/i);
     const best = first(text, /최고\s*수익\s*[:：]\s*([^\n(]+?)\s*\(\s*([+-]?\d+(?:\.\d+)?)\s*%\s*\)/i);
@@ -102,9 +110,10 @@ async function collectIpo() {
 
     out.avgCurrentReturnPct = avg ? num(avg[1]) : null;
     out.medianCurrentReturnPct = med ? num(med[1]) : null;
-    out.aboveOfferCount = above ? num(above[1]) : null;
-    out.aboveOfferPct = above ? num(above[2]) : null;
+    out.aboveOfferCount = scope ? num(scope[2]) : (above ? num(above[1]) : null);
+    out.aboveOfferPct = scope ? num(scope[3]) : (above ? num(above[2]) : null);
     out.belowOfferPct = below ? num(below[2]) : null;
+    if (out.companies === null && scope) out.companies = num(scope[1]);
     out.best = best ? { name: cleanName(best[1]), returnPct: num(best[2]) } : null;
     out.worst = worst ? { name: cleanName(worst[1]), returnPct: num(worst[2]) } : null;
     out.ok = true;
@@ -120,7 +129,7 @@ async function collectCb() {
   const out = {
     ok: false,
     source: 'CB Zero Finder',
-    url: 'https://cb-zero-finder.vercel.app/',
+    url: CB_PAGE,
     updatedAt: null,
     period: null,
     totalCount: null,
@@ -187,8 +196,24 @@ await fs.writeFile(OUT, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
 console.log(`Wrote ${OUT}`);
 console.log(JSON.stringify({
   generatedAt,
-  ipo: { ok: ipo.ok, status: ipo.status, companies: ipo.companies, avg: ipo.avgCurrentReturnPct, above: ipo.aboveOfferPct },
-  cb: { ok: cb.ok, status: cb.status, count: cb.totalCount, zeroZero: cb.zeroZeroSharePct, dilution: cb.averageDilutionPct },
+  ipo: {
+    ok: ipo.ok,
+    status: ipo.status,
+    companies: ipo.companies,
+    avg: ipo.avgCurrentReturnPct,
+    median: ipo.medianCurrentReturnPct,
+    above: ipo.aboveOfferPct,
+    metaError: ipo.metaError || null,
+    pdfError: ipo.pdfError || null,
+  },
+  cb: {
+    ok: cb.ok,
+    status: cb.status,
+    count: cb.totalCount,
+    zeroZero: cb.zeroZeroSharePct,
+    dilution: cb.averageDilutionPct,
+    error: cb.error || null,
+  },
 }, null, 2));
 
 if (!payload.ok) process.exitCode = 1;

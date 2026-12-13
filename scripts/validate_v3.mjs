@@ -84,8 +84,8 @@ assert(ycEquity.includes('IPO MARKET REPORT')&&ycEquity.includes('CB ZERO FINDER
 assert(ycEquity.includes('AVG RETURN')&&ycEquity.includes('ZERO · ZERO'),'IPO/CB surfaces show decision-useful aggregate insights instead of disclosure lists');
 assert(!/AIKSTOCKDATA|disclosures_intraday\.json|eventRows\(/i.test(ycEquity),'IPO/CB insight cards no longer render DART event-feed lists');
 assert(!/fetchJson\(['"]https?:\/\/[^'"]*vercel\.app/i.test(ycEquity),'browser research cards do not fetch Vercel at runtime');
-assert(ycEquity.includes('ipo-market-report.vercel.app')&&ycEquity.includes('cb-zero-finder.vercel.app'),'source products remain optional outbound detail links');
-assert(researchCollector.includes('ipo-market-report.vercel.app/report.pdf')&&researchCollector.includes('cb-zero-finder.vercel.app/api/cb-latest'),'scheduled collector samples both user-provided public research products');
+assert(ycEquity.includes('lewis-work.vercel.app/ipo/')&&ycEquity.includes('lewis-work.vercel.app/cb/'),'source products remain optional outbound detail links');
+assert(researchCollector.includes('lewis-work.vercel.app/ipo/report.pdf')&&researchCollector.includes('lewis-work.vercel.app/api/cb-latest'),'scheduled collector samples both user-provided public research products');
 assert(researchCollector.includes("'data', 'research-insights.json'")&&researchCollector.includes('runtimeDependency: \'NONE\''),'scheduled collector writes only a same-origin aggregate snapshot');
 assert(researchWorkflow.includes("cron: '23 0,8 * * 1-5'"),'research insight refresh is scheduled twice per weekday');
 assert(/"runtimeDependency"\s*:\s*"NONE"/.test(researchSnapshot),'research snapshot declares no browser runtime dependency');
