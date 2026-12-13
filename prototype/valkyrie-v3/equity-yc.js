@@ -48,7 +48,7 @@
   }
 
   function ipoCard(x){
-    if(!x||!x.ok)return pending('IPO MARKET REPORT',x&&x.url||'https://ipo-market-report.vercel.app/');
+    if(!x||!x.ok)return pending('IPO MARKET REPORT',x&&x.url||'https://lewis-work.vercel.app/ipo/');
     var scope=[x.period,x.companies!=null?count(x.companies,' IPO'):''].filter(Boolean).join(' · ');
     var hero=x.avgCurrentReturnPct;
     var best=x.best&&x.best.name?(x.best.name+' '+pct(x.best.returnPct,0)):'—';
@@ -60,11 +60,11 @@
         mini('중앙값',pct(x.medianCurrentReturnPct,1),tone(x.medianCurrentReturnPct))+
       '</div>'+meter(x.aboveOfferPct,'cy')+
       '<div class="ycq-range"><span><em>BEST</em>'+esc(best)+'</span><span><em>WORST</em>'+esc(worst)+'</span></div>'+
-      link(x.url||'https://ipo-market-report.vercel.app/','REPORT');
+      link(x.url||'https://lewis-work.vercel.app/ipo/','REPORT');
   }
 
   function cbCard(x){
-    if(!x||!x.ok)return pending('CB ZERO FINDER',x&&x.url||'https://cb-zero-finder.vercel.app/');
+    if(!x||!x.ok)return pending('CB ZERO FINDER',x&&x.url||'https://lewis-work.vercel.app/cb/');
     var scope=[scopePeriod(x.period),x.totalCount!=null?count(x.totalCount,'건'):''].filter(Boolean).join(' · ');
     var top=x.topIssue&&x.topIssue.name?(x.topIssue.name+' · '+amount(x.topIssue.amountEok)):'—';
     return '<div class="cdh"><span class="cdt">CB ZERO FINDER</span><span class="cdo">'+esc(scope||'SNAPSHOT')+'</span></div>'+
@@ -74,7 +74,7 @@
         mini('평균 희석',plainPct(x.averageDilutionPct,1),n(x.averageDilutionPct)>=20?'rd':'')+
       '</div>'+meter(x.zeroZeroSharePct,'am')+
       '<div class="ycq-focusline"><span>최대 발행</span><b>'+esc(top)+'</b></div>'+
-      link(x.url||'https://cb-zero-finder.vercel.app/','SCREENER');
+      link(x.url||'https://lewis-work.vercel.app/cb/','SCREENER');
   }
 
   function enhanceEquity(){
@@ -82,8 +82,8 @@
     var ipo=cardByTitle('IPO MARKET REPORT'),cb=cardByTitle('CB ZERO FINDER');
     if(!ipo&&!cb)return;
     var d=STATE.data;
-    if(ipo){ipo.classList.add('ycq');ipo.innerHTML=d?ipoCard(d.ipo):pending('IPO MARKET REPORT','https://ipo-market-report.vercel.app/');}
-    if(cb){cb.classList.add('ycq');cb.innerHTML=d?cbCard(d.cb):pending('CB ZERO FINDER','https://cb-zero-finder.vercel.app/');}
+    if(ipo){ipo.classList.add('ycq');ipo.innerHTML=d?ipoCard(d.ipo):pending('IPO MARKET REPORT','https://lewis-work.vercel.app/ipo/');}
+    if(cb){cb.classList.add('ycq');cb.innerHTML=d?cbCard(d.cb):pending('CB ZERO FINDER','https://lewis-work.vercel.app/cb/');}
     if(typeof window.declutterValkyrie==='function')window.declutterValkyrie();
   }
 

@@ -39,7 +39,7 @@
     ]},
     {owner:'김유찬', domain:'EQUITY', items:[
       {mark:'IPO', name:'IPO Market Report', tag:'VERCEL',
-       url:'https://ipo-market-report.vercel.app/',
+       url:'https://lewis-work.vercel.app/ipo/',
        read:function(){
          var d=snapshot();if(!d||!d.ipo||!d.ipo.ok)return null;
          var v=num(d.ipo.avgCurrentReturnPct);
@@ -47,7 +47,7 @@
                  tone:v===null?'':(v>0?'up':'dn'), as:d.ipo.generatedAt};
        }},
       {mark:'CB', name:'CB Zero Finder', tag:'VERCEL',
-       url:'https://cb-zero-finder.vercel.app/',
+       url:'https://lewis-work.vercel.app/cb/',
        read:function(){
          var d=snapshot();if(!d||!d.cb||!d.cb.ok)return null;
          var v=num(d.cb.zeroZeroSharePct);
