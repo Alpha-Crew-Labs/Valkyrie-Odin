@@ -30,8 +30,8 @@
     { owner: "김유찬", domain: "EQUITY", items: [
       { mark: "주식", name: "주식 시장 진단 · 액션 플랜", tag: "STREAMLIT", url: local(8512), probe: true, local: true,
         hint: ":8512 · equity\\explainer_app.py" },
-      { mark: "IPO", name: "IPO Market Report", tag: "VERCEL", url: "https://ipo-market-report.vercel.app/", probe: true, hint: "공개 도구 · vercel" },
-      { mark: "CB", name: "CB Zero Finder", tag: "VERCEL", url: "https://cb-zero-finder.vercel.app/", probe: true, hint: "공개 도구 · vercel" }
+      { mark: "IPO", name: "IPO Market Report", tag: "VERCEL", url: "https://lewis-work.vercel.app/ipo/", probe: true, hint: "공개 도구 · vercel" },
+      { mark: "CB", name: "CB Zero Finder", tag: "VERCEL", url: "https://lewis-work.vercel.app/cb/", probe: true, hint: "공개 도구 · vercel" }
     ] },
     { owner: "SYSTEM", domain: "BASELINE", items: [
       WEB ? { mark: "v3", name: "VALKYRIE v3 기준본", tag: "PROTOTYPE", url: "v3/", probe: true, hint: "/v3/ · 정적 기준본" }

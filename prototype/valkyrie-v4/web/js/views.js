@@ -26,9 +26,9 @@ VK.views = (function () {
     sig_macro: [[8501, "taa", "매크로 국면 · TAA"], [8505, "fx", "원/달러 전망"]],
     rat_ust: [[8501, "curve", "수익률 곡선"]], rat_ktb: [[8511, "overview", "채권 위기 진단"]], rat_curve: [[8511, "action", "커브 · 액션 플랜"]],
     rat_credit: [[8511, "action", "신용 판단 · 액션 플랜"]], sig_rates: [[8511, "action", "듀레이션 액션 플랜"], [8511, "timemachine", "타임머신"]],
-    eq_val: [[8512, "overview", "코스닥 위험 점수", "kosdaq"]], eq_fin: [["https://ipo-market-report.vercel.app/", null, "IPO Market Report"]],
-    eq_ipo: [["https://ipo-market-report.vercel.app/", null, "IPO Market Report"], [8512, "sector", "업종 · 종목", "kosdaq"]],
-    eq_cb: [["https://cb-zero-finder.vercel.app/", null, "CB Zero Finder"]],
+    eq_val: [[8512, "overview", "코스닥 위험 점수", "kosdaq"]], eq_fin: [["https://lewis-work.vercel.app/ipo/", null, "IPO Market Report"]],
+    eq_ipo: [["https://lewis-work.vercel.app/ipo/", null, "IPO Market Report"], [8512, "sector", "업종 · 종목", "kosdaq"]],
+    eq_cb: [["https://lewis-work.vercel.app/cb/", null, "CB Zero Finder"]],
     sig_equity: [[8512, "action", "주식 액션 플랜", "kosdaq"], [8512, "flow", "수급 · 자금", "kosdaq"]]
   };
   function deepLinks(id, date) {
