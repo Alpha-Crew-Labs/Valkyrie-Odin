@@ -1,5 +1,5 @@
 {
-  "collectedAt": "2026-12-15T19:44:52.978905+00:00",
+  "collectedAt": "2026-12-16T03:43:27.679093+00:00",
   "start": "2023-01-01",
   "end": "2026-12-16",
   "series": {
@@ -79,8 +79,8 @@
       "source": "FRED (FRED API)",
       "id": "DGS10",
       "label": "미국채 10년 (Treasury Constant Maturity)",
-      "rows": 986,
-      "last": "2026-12-11"
+      "rows": 987,
+      "last": "2026-12-14"
     },
     "us_cpi_index": {
       "source": "FRED (FRED API)",
@@ -93,8 +93,8 @@
       "source": "FRED (FRED API)",
       "id": "DFF",
       "label": "Federal Funds Effective Rate",
-      "rows": 1441,
-      "last": "2026-12-11"
+      "rows": 1444,
+      "last": "2026-12-14"
     },
     "us_core_pce": {
       "source": "FRED (FRED API)",
