@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-22T15:58:15.902Z",
+  "generatedAt": "2026-12-23T06:17:34.712Z",
   "cadence": "12H",
   "runtimeDependency": "NONE",
   "note": "Aggregated public insight snapshot only. Browser runtime never calls the source Vercel apps.",
@@ -25,17 +25,17 @@
     "ok": true,
     "source": "CB Zero Finder",
     "url": "https://lewis-work.vercel.app/cb/",
-    "updatedAt": "2026-12-22T09:24:45.568Z",
+    "updatedAt": "2026-12-23T00:32:17.726Z",
     "period": {
       "begin": "2026-01-01",
-      "end": "2026-12-22"
+      "end": "2026-12-23"
     },
-    "totalCount": 477,
-    "totalAmountEok": 116048.4,
+    "totalCount": 480,
+    "totalAmountEok": 116548.4,
     "zeroZeroCount": 130,
-    "zeroZeroSharePct": 27.3,
-    "averageDilutionPct": 13.7,
-    "highDilutionSharePct": 19,
+    "zeroZeroSharePct": 27.1,
+    "averageDilutionPct": 13.8,
+    "highDilutionSharePct": 19.5,
     "topIssue": {
       "name": "삼성에스디에스",
       "amountEok": 12200,
