@@ -1,5 +1,5 @@
 {
-  "collectedAt": "2026-12-23T15:47:07.534283+00:00",
+  "collectedAt": "2026-12-23T17:56:43.204123+00:00",
   "start": "2023-01-01",
   "end": "2026-12-24",
   "series": {
@@ -54,8 +54,8 @@
       "item": "0001000",
       "cycle": "D",
       "label": "KOSPI지수",
-      "rows": 970,
-      "last": "2026-12-22"
+      "rows": 971,
+      "last": "2026-12-23"
     },
     "kosdaq": {
       "source": "한국은행 ECOS",
@@ -63,8 +63,8 @@
       "item": "0089000",
       "cycle": "D",
       "label": "KOSDAQ지수",
-      "rows": 970,
-      "last": "2026-12-22"
+      "rows": 971,
+      "last": "2026-12-23"
     },
     "kr_gdp_qoq": {
       "source": "한국은행 ECOS",
