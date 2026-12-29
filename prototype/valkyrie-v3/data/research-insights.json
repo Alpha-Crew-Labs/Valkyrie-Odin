@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-28T19:15:23.111Z",
+  "generatedAt": "2026-12-29T07:25:38.757Z",
   "cadence": "12H",
   "runtimeDependency": "NONE",
   "note": "Aggregated public insight snapshot only. Browser runtime never calls the source Vercel apps.",
@@ -25,10 +25,10 @@
     "ok": true,
     "source": "CB Zero Finder",
     "url": "https://lewis-work.vercel.app/cb/",
-    "updatedAt": "2026-12-28T09:24:45.612Z",
+    "updatedAt": "2026-12-29T00:32:17.584Z",
     "period": {
       "begin": "2026-01-01",
-      "end": "2026-12-28"
+      "end": "2026-12-29"
     },
     "totalCount": 487,
     "totalAmountEok": 118011.5,
