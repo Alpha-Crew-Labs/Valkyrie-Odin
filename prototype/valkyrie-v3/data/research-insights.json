@@ -1,6 +1,6 @@
 {
   "ok": true,
-  "generatedAt": "2026-12-31T16:32:24.379Z",
+  "generatedAt": "2027-01-01T07:17:15.986Z",
   "cadence": "12H",
   "runtimeDependency": "NONE",
   "note": "Aggregated public insight snapshot only. Browser runtime never calls the source Vercel apps.",
@@ -22,26 +22,19 @@
     "status": "ready"
   },
   "cb": {
-    "ok": true,
+    "ok": false,
     "source": "CB Zero Finder",
     "url": "https://lewis-work.vercel.app/cb/",
-    "updatedAt": "2026-12-31T09:24:45.472Z",
-    "period": {
-      "begin": "2026-01-01",
-      "end": "2026-12-31"
-    },
-    "totalCount": 492,
-    "totalAmountEok": 118702.5,
-    "zeroZeroCount": 131,
-    "zeroZeroSharePct": 26.6,
-    "averageDilutionPct": 13.9,
-    "highDilutionSharePct": 20.1,
-    "topIssue": {
-      "name": "삼성에스디에스",
-      "amountEok": 12200,
-      "dilutionRate": 8.06,
-      "date": "2026-04-15"
-    },
-    "status": "ready"
+    "updatedAt": null,
+    "period": null,
+    "totalCount": null,
+    "totalAmountEok": null,
+    "zeroZeroCount": null,
+    "zeroZeroSharePct": null,
+    "averageDilutionPct": null,
+    "highDilutionSharePct": null,
+    "topIssue": null,
+    "status": "pending",
+    "error": "CB public endpoint returned no rows"
   }
 }
